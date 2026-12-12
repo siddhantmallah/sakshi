@@ -5,7 +5,11 @@ use rand::rngs::StdRng;
 use rand::SeedableRng;
 use sakshi::encounter::Device;
 use sakshi::identity::EPOCH_SECS;
-use sakshi::session::{Initiator, Ranger, Responder, SessionError, Step, HEAD_MSG_BYTES};
+use sakshi::channel::{channel_key, open_head, seal_head, shared, x_public};
+use sakshi::encounter::{EncounterError, Role};
+use sakshi::session::{
+    decode_hello, encode_hello, Initiator, Ranger, Responder, SessionError, Step, HEAD_MSG_BYTES,
+};
 use sakshi::sim::{rtt_ns, SimLedger};
 use std::collections::HashSet;
 
@@ -214,4 +218,69 @@ fn version_zero_messages_are_no_longer_accepted() {
     let mut res = Responder::new();
     let err = res.handle(&mut b[0], &m1, epoch, &mut Tof(1.0), &mut rng).unwrap_err();
     assert_eq!(err, SessionError::UnsupportedVersion(0));
+}
+
+#[test]
+fn version_one_messages_are_no_longer_accepted() {
+    // Wire version 1 did not sign the X25519 keys (SPEC 5.6).
+    let (mut rng, mut d, epoch) = setup(2);
+    let (a, b) = d.split_at_mut(1);
+    let (_ini, mut m1) = Initiator::start(&a[0], epoch, &mut rng);
+    m1[0] = 1;
+    let mut res = Responder::new();
+    let err = res.handle(&mut b[0], &m1, epoch, &mut Tof(1.0), &mut rng).unwrap_err();
+    assert_eq!(err, SessionError::UnsupportedVersion(1));
+}
+
+/// A man in the middle replaces each side's X25519 key with its own and
+/// re-encrypts the heads. It can read both heads (an active attacker learns
+/// heads anyway), but because wire version 2 signs H(xpk_A, xpk_B), the two
+/// sides sign different transcripts and no record is committed.
+#[test]
+fn substituted_x25519_keys_break_the_handshake() {
+    let (mut rng, mut d, epoch) = setup(2);
+    let (a, b) = d.split_at_mut(1);
+    let (a, b) = (&mut a[0], &mut b[0]);
+    let (len_a, len_b) = (a.chain.len(), b.chain.len());
+    let (m_to_b, m_to_a) = ([7u8; 32], [9u8; 32]);
+
+    let (mut ini, m1) = Initiator::start(a, epoch, &mut rng);
+    let hello_a = decode_hello(&m1).unwrap();
+    let mut hello_a2 = hello_a.clone();
+    hello_a2.xpk = x_public(&m_to_b);
+
+    let mut res = Responder::new();
+    let Step::Send(m2) =
+        res.handle(b, &encode_hello(&hello_a2), epoch, &mut Tof(1.0), &mut rng).unwrap()
+    else {
+        unreachable!()
+    };
+    let hello_b = decode_hello(&m2).unwrap();
+    let mut hello_b2 = hello_b.clone();
+    hello_b2.xpk = x_public(&m_to_a);
+
+    // The attacker's two channel keys: one with A, one with B.
+    let k_a = channel_key(&shared(&m_to_a, &hello_a.xpk).unwrap(), &hello_a, &hello_b2);
+    let k_b = channel_key(&shared(&m_to_b, &hello_b.xpk).unwrap(), &hello_a2, &hello_b);
+
+    let Step::Send(h_a) = ini.handle(a, &encode_hello(&hello_b2), &mut Tof(1.0)).unwrap() else {
+        unreachable!()
+    };
+    let head_a = open_head(&k_a, Role::A, &h_a[2..]).expect("attacker reads head_A");
+    let mut h_a2 = h_a[..2].to_vec();
+    h_a2.extend(seal_head(&k_b, Role::A, &head_a));
+
+    let Step::Send(h_b) = res.handle(b, &h_a2, epoch, &mut Tof(1.0), &mut rng).unwrap() else {
+        unreachable!()
+    };
+    let head_b = open_head(&k_b, Role::B, &h_b[2..]).expect("attacker reads head_B");
+    let mut h_b2 = h_b[..2].to_vec();
+    h_b2.extend(seal_head(&k_a, Role::B, &head_b));
+    assert_eq!((head_a, head_b), (a.chain.head(), b.chain.head()));
+
+    let Step::Send(m3) = ini.handle(a, &h_b2, &mut Tof(1.0)).unwrap() else { unreachable!() };
+    // B binds (attacker key, xpk_B); A signed (xpk_A, attacker key).
+    let err = res.handle(b, &m3, epoch, &mut Tof(1.0), &mut rng).unwrap_err();
+    assert_eq!(err, SessionError::Encounter(EncounterError::BadSignature));
+    assert_eq!((a.chain.len(), b.chain.len()), (len_a, len_b));
 }

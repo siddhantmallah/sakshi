@@ -1,4 +1,4 @@
-# Sakshi Protocol Specification, version 0 (draft); wire version 1
+# Sakshi Protocol Specification, version 0 (draft); wire version 2
 
 Status: experimental draft. Not reviewed by independent cryptographers. Do not
 rely on it for anything that matters until it has been.
@@ -103,13 +103,17 @@ the Hello: see 5.6.
 ### 5.2 Transcript and record
 
 ```
-t      = H("sakshi/v0/encounter", epoch, epk_A, epk_B, nonce_A, nonce_B,
-           head_A, head_B, rtt_ns)
+xbind  = H("sakshi/v2/xbind", xpk_A, xpk_B)
+t      = H("sakshi/v2/encounter", epoch, epk_A, epk_B, nonce_A, nonce_B,
+           head_A, head_B, rtt_ns, xbind)
 sig_X  = Sign(eph_sk_X(epoch), t)
-Record = (epoch, epk_A, epk_B, nonce_A, nonce_B, head_A, head_B, rtt_ns,
-          sig_A, sig_B)                         // 336 bytes
+Record = (epoch, epk_A, epk_B, nonce_A, nonce_B, head_A, head_B, xbind,
+          rtt_ns, sig_A, sig_B)                 // 368 bytes
 digest(Record) = H("sakshi/v0/record", t, sig_A, sig_B)
 ```
+
+`xbind` was added in wire version 2 (see 5.6). Each device computes it from
+the X25519 key it sent and the one it received; it is not sent on the wire.
 
 ### 5.3 Signing rules
 
@@ -117,7 +121,9 @@ A device MUST refuse to sign unless all of these hold:
 
 1. `epoch` equals the device's own current epoch.
 2. Its own `epk`, `nonce` and `head` in the transcript are exactly the ones it
-   sent in this handshake, and `head` is still its current chain head.
+   sent in this handshake, `head` is still its current chain head, and
+   `xbind` equals H(xpk_A, xpk_B) computed from the X25519 key it sent and
+   the one it received.
 3. `epk_A != epk_B`.
 4. Its own measured round-trip time is at most its local limit
    (default 100 ns, about 15 m).
@@ -144,9 +150,9 @@ ranging is permanently marked as such.
 Binding the ranging exchange cryptographically to the handshake nonces on
 real hardware is an open item (section 11).
 
-### 5.5 Wire format (version 1)
+### 5.5 Wire format (version 2)
 
-Every message starts with `version (1 byte, 0x01) || type (1 byte)`. Version 0, which sent the head in the clear, is not accepted.
+Every message starts with `version (1 byte, 0x02) || type (1 byte)`. Version 0, which sent the head in the clear, and version 1, which did not sign the X25519 keys, are not accepted. Message layouts and lengths are identical in versions 1 and 2; only the signed transcript changed.
 
 | Type | Name | Body | Total bytes |
 | --- | --- | --- | --- |
@@ -182,12 +188,23 @@ Version 1 removes the stable value:
 - Each head is sent as ChaCha20-Poly1305(key, nonce = 12 bytes whose first
   byte is 0 for A and 1 for B, AAD = "sakshi/v1/head").
 
-The record format and the signed transcript are unchanged: the record still
-embeds both real heads. The X25519 keys and the channel key are not signed.
-An attacker who replaces them becomes a relay that can read the heads, which
-any active attacker can learn anyway by completing a handshake, and gains no
-ability to forge a record, because the heads, nonces and ephemeral keys are
-in the signed transcript.
+The record still embeds both real heads.
+
+**Version 2: the X25519 keys are signed.** In version 1 the X25519 keys were
+outside the signed transcript. An attacker who replaced them in both
+directions became a man in the middle who could read the heads and still let
+the handshake complete. That did not allow forging a record, but it meant the
+channel key was not authenticated, so it could not safely key a ranging
+session: a relay could hold one channel key with each side and answer each
+side's ranging locally. Version 2 adds `xbind = H("sakshi/v2/xbind", xpk_A,
+xpk_B)` to the signed transcript (5.2), at a cost of 32 bytes per record and
+no extra bytes on the wire. If the keys are substituted, A and B compute
+different `xbind` values, sign different transcripts, and the handshake fails
+at the first signature check (test `substituted_x25519_keys_break_the_handshake`).
+The attacker can still read the heads before the failure, which any active
+peer can learn anyway. A key derived from the channel key, for example
+`H("sakshi/v2/ranging", key)`, is therefore confirmed by both signatures and
+can be used to bind a ranging session to the handshake (section 11).
 
 What this does and does not achieve:
 
@@ -321,6 +338,7 @@ is sound:
 | S7 | A record cannot be claimed by a third party | Two-way opening | `stolen_record_cannot_be_claimed` |
 | S8 | Passive observers cannot track a device across epochs | Ephemeral keys, and heads sent only under the channel key (5.6) | `pseudonyms_are_unlinkable_across_epochs`, `observer_cannot_link_a_device_across_epochs`, `chain_heads_never_appear_on_the_wire` |
 | S9 | Free pseudonyms do not inflate a proof | Named and trusted thresholds | `anonymous_witnesses_do_not_count`, `trusted_witness_policy` |
+| S10 | A man in the middle who swaps the X25519 keys cannot complete a handshake | `xbind` in the transcript (5.6) | `substituted_x25519_keys_break_the_handshake` (in `tests/privacy.rs`) |
 
 ## 10. What the protocol does NOT provide
 
@@ -344,10 +362,14 @@ is sound:
 - Write radio binding documents: how the section 5.5 messages are carried
   over BLE, UWB and NFC.
 - Bind the ranging exchange to `nonce_A`, `nonce_B` (distance-bounding
-  protocol in the style of Brands and Chaum) on real radio hardware.
+  protocol in the style of Brands and Chaum) on real radio hardware. Since
+  wire version 2 the channel key is authenticated by both signatures, so a
+  ranging key derived from it is session-specific; whether a phone's ranging
+  API accepts such a key is radio specific.
 - Replace the linear `pre`/`post` segments with a Merkle Mountain Range so
-  proof size grows with log(n). Measured today: 833 bytes with nothing else
-  between the anchors, 64,801 bytes with 1,999 other entries between them.
+  proof size grows with log(n). Measured with wire version 2 (`cargo run
+  --release`): 865 bytes with nothing else between the anchors, 64,833 bytes
+  with 1,999 other entries between them.
 - Zero-knowledge presence proofs: prove "k of this trusted set witnessed me"
   without naming which.
 - Witness weighting that resists Sybil identities without a central registry.
@@ -379,7 +401,7 @@ A hybrid device sends its `pq_epk(e)` with its Hello. A record is hybrid only
 if both Hellos carried one; otherwise the handshake proceeds classically.
 
 ```
-t = H("sakshi/v0/encounter+pq", <the eight classical fields>, pq_epk_A, pq_epk_B)
+t = H("sakshi/v2/encounter+pq", <the nine classical fields>, pq_epk_A, pq_epk_B)
 sig_X    = Ed25519.Sign(eph_sk_X, t)
 pq_sig_X = MLDSA44.Sign(pq_eph_sk_X, t)
 digest   = H("sakshi/v0/record+pq", t, sig_A, sig_B, pq_sig_A, pq_sig_B)
@@ -388,7 +410,7 @@ digest   = H("sakshi/v0/record+pq", t, sig_A, sig_B, pq_sig_A, pq_sig_B)
 A hybrid record is valid only if all four signatures verify. Because `t`
 covers both ML-DSA keys, the post-quantum half cannot be removed or replaced
 without invalidating the Ed25519 signatures as well. Hybrid record size:
-7,800 bytes.
+7,832 bytes.
 
 | Type | Name | Body | Total bytes |
 | --- | --- | --- | --- |

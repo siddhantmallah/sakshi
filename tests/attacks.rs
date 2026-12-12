@@ -59,7 +59,7 @@ fn forged_signature_is_rejected() {
     let ha = alice.hello(epoch, &mut w.rng);
     let hm = mallory.hello(epoch, &mut w.rng);
     let mut rec = EncounterRecord::unsigned(&ha, &hm, 10);
-    rec.sig_b = mallory.sign(&rec, Role::B, &hm, epoch, 10).unwrap();
+    rec.sig_b = mallory.sign(&rec, Role::B, &hm, None, epoch, 10).unwrap();
     rec.sig_a = rec.sig_b; // Mallory cannot produce Alice's signature
     assert!(!rec.signatures_valid());
     assert_eq!(mallory.commit(&rec, Role::B), Err(EncounterError::BadSignature));
@@ -77,7 +77,7 @@ fn replayed_hello_is_rejected() {
     let fresh = alice.hello(epoch, &mut w.rng);
     let hm = mallory.hello(epoch, &mut w.rng);
     let rec = EncounterRecord::unsigned(&old, &hm, 10);
-    assert_eq!(alice.sign(&rec, Role::A, &fresh, epoch, 10), Err(EncounterError::NotMyHello));
+    assert_eq!(alice.sign(&rec, Role::A, &fresh, None, epoch, 10), Err(EncounterError::NotMyHello));
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn honest_witness_refuses_wrong_epoch() {
     hm.epoch = yesterday;
     let mut rec = EncounterRecord::unsigned(&ha, &hm, 10);
     rec.epoch = yesterday;
-    assert_eq!(alice.sign(&rec, Role::A, &ha, now, 10), Err(EncounterError::WrongEpoch));
+    assert_eq!(alice.sign(&rec, Role::A, &ha, None, now, 10), Err(EncounterError::WrongEpoch));
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn understated_rtt_is_refused_by_honest_device() {
     let hm = mallory.hello(epoch, &mut w.rng);
     let rec = EncounterRecord::unsigned(&ha, &hm, 5); // record claims 5 ns
     // ...but Alice measured 60 ns.
-    assert_eq!(alice.sign(&rec, Role::A, &ha, epoch, 60), Err(EncounterError::RttUnderstated));
+    assert_eq!(alice.sign(&rec, Role::A, &ha, None, epoch, 60), Err(EncounterError::RttUnderstated));
 }
 
 #[test]

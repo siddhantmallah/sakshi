@@ -1,5 +1,6 @@
 /*
-  Sakshi handshake, wire version 1 (SPEC section 5), symbolic model.
+  Sakshi handshake, wire version 2 (SPEC section 5), symbolic model.
+  Version 2 adds xbind = h(<'xbind', xpk_A, xpk_B>) to the signed transcript.
 
   STATUS: written by hand; NOT yet run through tamarin-prover. The tool could
   not be installed where this was written. Expected outcomes are in
@@ -12,8 +13,8 @@
     - Long-term/epoch signing keys (one per agent, as the epoch key), a
       fresh chain head per agent, and key compromise.
     - Hello (epoch, epk, nonce, xpk) in the clear, Diffie-Hellman, a channel
-      key, sealed chain heads, then both parties sign the transcript, and
-      each commits.
+      key, sealed chain heads, then both parties sign the transcript (which
+      includes the hash of both X25519 public keys), and each commits.
     - The Dolev-Yao network adversary.
 
   What is NOT modelled
@@ -77,23 +78,24 @@ rule I_Head:
     In(<'hello', 'e1', eb, nb, xb>) ]
   --[ ISentHead($A, hd, xa, xb) ]->
   [ Out(<'headA', senc(hd, k)>),
-    IWait2($A, ltk, hd, ~na, nb, eb, k) ]
+    IWait2($A, ltk, hd, ~na, nb, eb, k, xa, xb) ]
 
 // 5. A receives the sealed head of B and sends sig_A over the transcript.
 rule I_Sign:
-  let t = <'enc', 'e1', pk(ltk), eb, na, nb, hd, hb, 'rtt'>
+  let t = <'enc', 'e1', pk(ltk), eb, na, nb, hd, hb, 'rtt', h(<'xbind', xa, xb>)>
   in
-  [ IWait2($A, ltk, hd, na, nb, eb, k),
+  [ IWait2($A, ltk, hd, na, nb, eb, k, xa, xb),
     In(<'headB', senc(hb, k)>) ]
-  --[ ISigned($A, pk(ltk), eb, na, nb, hd, hb) ]->
+  --[ ISigned($A, pk(ltk), eb, na, nb, hd, hb),
+      ISignedX($A, pk(ltk), eb, na, nb, xa, xb) ]->
   [ Out(<'sigA', sign(t, ltk)>),
-    IWait3($A, ltk, hd, na, nb, eb, hb) ]
+    IWait3($A, ltk, hd, na, nb, eb, hb, xa, xb) ]
 
 // 7. A verifies sig_B and commits the record.
 rule I_Commit:
-  let t = <'enc', 'e1', pk(ltk), eb, na, nb, hd, hb, 'rtt'>
+  let t = <'enc', 'e1', pk(ltk), eb, na, nb, hd, hb, 'rtt', h(<'xbind', xa, xb>)>
   in
-  [ IWait3($A, ltk, hd, na, nb, eb, hb),
+  [ IWait3($A, ltk, hd, na, nb, eb, hb, xa, xb),
     In(<'sigB', sb>) ]
   --[ Eq(verify(sb, t, eb), true),
       ICommit($A, pk(ltk), eb, na, nb, hd, hb) ]->
@@ -119,16 +121,17 @@ rule R_Head:
     In(<'headA', senc(ha, k)>) ]
   --[ RGotHead($B, ha, xi, 'g'^~ys) ]->
   [ Out(<'headB', senc(hd, k)>),
-    RWait2($B, ltk, hd, nb, ei, ni, ha) ]
+    RWait2($B, ltk, hd, nb, ei, ni, ha, xi, 'g'^~ys) ]
 
 // 6. B receives sig_A, verifies, signs, commits and replies sig_B.
 rule R_Commit:
-  let t = <'enc', 'e1', ei, pk(ltk), ni, nb, ha, hd, 'rtt'>
+  let t = <'enc', 'e1', ei, pk(ltk), ni, nb, ha, hd, 'rtt', h(<'xbind', xi, xr>)>
   in
-  [ RWait2($B, ltk, hd, nb, ei, ni, ha),
+  [ RWait2($B, ltk, hd, nb, ei, ni, ha, xi, xr),
     In(<'sigA', sa>) ]
   --[ Eq(verify(sa, t, ei), true),
-      RCommit($B, ei, pk(ltk), ni, nb, ha, hd) ]->
+      RCommit($B, ei, pk(ltk), ni, nb, ha, hd),
+      RCommitX($B, ei, pk(ltk), ni, nb, xi, xr) ]->
   [ Out(<'sigB', sign(t, ltk)>) ]
 
 /* ---------- lemmas ---------- */
@@ -156,6 +159,16 @@ lemma agreement_to_initiator:
        ICommit(A, ea, eb, na, nb, ha, hb) @ i
      ==> (Ex B #j. RCommit(B, ea, eb, na, nb, ha, hb) @ j & #j < #i)
        | (Ex X #r1 #r2. Reg(X, eb) @ r1 & Corrupt(X) @ r2)"
+
+// Wire version 2: if B commits, the initiator whose key B names used the
+// same two X25519 public keys, unless that key was compromised. In wire
+// version 1 (no xbind in the transcript) this is expected to FAIL, because
+// a man in the middle can substitute both keys and the run still commits.
+lemma channel_agreement:
+  "All B ea eb na nb xa xb #j.
+       RCommitX(B, ea, eb, na, nb, xa, xb) @ j
+     ==> (Ex A #i. ISignedX(A, ea, eb, na, nb, xa, xb) @ i & #i < #j)
+       | (Ex X #r1 #r2. Reg(X, ea) @ r1 & Corrupt(X) @ r2)"
 
 // Freshness: each initiator commit matches at most one responder commit,
 // so a record cannot be replayed into a second session.

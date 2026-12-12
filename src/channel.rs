@@ -11,11 +11,11 @@
 //! handshakes. What it does not fix: an active attacker who completes a
 //! handshake learns the head, exactly as any honest peer does.
 //!
-//! The record format is unchanged. The X25519 keys and the channel key are
-//! not signed, because the heads, nonces and ephemeral keys that matter to
-//! the record are inside the signed transcript. An attacker who swaps the
-//! X25519 keys becomes a relay that can read the heads, which any active
-//! attacker could learn anyway, and gains no ability to forge a record.
+//! Wire version 2 also signs `xbind = H(xpk_A, xpk_B)` (see
+//! `encounter::xbind`). An attacker who swaps the X25519 keys can still read
+//! the heads before the handshake fails, which any active peer learns anyway,
+//! but the two sides then sign different transcripts and no record is made.
+//! The channel key is thereby confirmed by both signatures.
 
 use crate::crypto::{h, Hash};
 use crate::encounter::{Hello, Role};

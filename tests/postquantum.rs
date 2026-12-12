@@ -68,7 +68,7 @@ fn quantum_attacker_cannot_forge_hybrid_record() {
     let mut rec = EncounterRecord::unsigned(&ha, &hm, 10);
     let t = rec.transcript();
     rec.sig_a = alice.id.ephemeral(epoch).sign(&t).to_bytes(); // "quantum-forged"
-    rec.sig_b = mallory.sign(&rec, Role::B, &hm, epoch, 10).unwrap();
+    rec.sig_b = mallory.sign(&rec, Role::B, &hm, None, epoch, 10).unwrap();
     let forged = mallory.sign_pq(&rec);
     let p = rec.pq.as_mut().unwrap();
     p.sig_a = forged.clone();

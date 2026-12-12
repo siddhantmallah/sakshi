@@ -19,9 +19,10 @@ use rand::RngCore;
 pub const UNRANGED: u64 = u64::MAX;
 
 /// Wire protocol version byte.
-/// Version 1 sends chain heads encrypted (SPEC section 5.6). Version 0
-/// sent them in the clear and is no longer accepted.
-pub const WIRE_VERSION: u8 = 1;
+/// Version 2 signs a binding of both X25519 keys (SPEC 5.6). Version 1 sent
+/// heads encrypted but did not sign the X25519 keys; version 0 sent heads in
+/// the clear. Neither is accepted.
+pub const WIRE_VERSION: u8 = 2;
 const MSG_HELLO: u8 = 0x01;
 const MSG_SIGN_A: u8 = 0x02;
 const MSG_SIGN_B: u8 = 0x03;
@@ -181,7 +182,8 @@ impl Initiator {
                 peer.head = decode_head(msg, Role::B, &key)?;
                 let rtt = ranger.measure_ns();
                 let mut rec = EncounterRecord::unsigned(&self.hello, &peer, rtt);
-                rec.sig_a = dev.sign(&rec, Role::A, &self.hello, self.epoch, rtt)?;
+                rec.sig_a =
+                    dev.sign(&rec, Role::A, &self.hello, Some(&peer.xpk), self.epoch, rtt)?;
                 let kind = if rec.is_hybrid() { MSG_SIGN_A_PQ } else { MSG_SIGN_A };
                 let mut out = vec![WIRE_VERSION, kind];
                 out.extend(rtt.to_be_bytes());
@@ -276,7 +278,7 @@ impl Responder {
                 rec.rtt_ns = u64::from_be_bytes(b[0..8].try_into().unwrap());
                 rec.sig_a = b[8..72].try_into().unwrap();
                 let my_rtt = ranger.measure_ns();
-                rec.sig_b = dev.sign(&rec, Role::B, &mine, now_epoch, my_rtt)?;
+                rec.sig_b = dev.sign(&rec, Role::B, &mine, Some(&peer.xpk), now_epoch, my_rtt)?;
                 let kind = if rec.is_hybrid() { MSG_SIGN_B_PQ } else { MSG_SIGN_B };
                 let mut out = vec![WIRE_VERSION, kind];
                 out.extend(rec.sig_b);

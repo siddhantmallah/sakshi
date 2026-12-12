@@ -1,11 +1,18 @@
 //! The encounter handshake (SPEC section 5).
 //!
-//!   A -> B : Hello_A  = (epoch, epk_A, nonce_A, head_A)
-//!   B -> A : Hello_B  = (epoch, epk_B, nonce_B, head_B)
+//!   A -> B : Hello_A  = (epoch, epk_A, nonce_A, xpk_A)
+//!   B -> A : Hello_B  = (epoch, epk_B, nonce_B, xpk_B)
+//!   A -> B : head_A, sealed under the channel key
+//!   B -> A : head_B, sealed under the channel key
 //!   both measure the radio round-trip time (distance bounding)
 //!   A -> B : sig_A over the transcript
 //!   B -> A : sig_B over the transcript
 //!   both append the co-signed record to their chains
+//!
+//! Wire version 2: the transcript also covers `xbind = H(xpk_A, xpk_B)`, so
+//! both sides confirm they used the same X25519 keys. An attacker who swaps
+//! those keys in transit makes the two transcripts differ and the handshake
+//! fails (SPEC 5.6).
 //!
 //! Because each side's current chain head is inside the signed transcript,
 //! the two private chains become entangled: each record is pinned to one
@@ -50,6 +57,9 @@ pub struct EncounterRecord {
     pub nonce_b: [u8; 32],
     pub head_a: Hash,
     pub head_b: Hash,
+    /// `H("sakshi/v2/xbind", xpk_A, xpk_B)`: binds the record to the X25519
+    /// keys both sides actually used for the channel (wire version 2).
+    pub xbind: Hash,
     /// Upper bound on the radio round-trip time both sides agreed on, in ns.
     pub rtt_ns: u64,
     pub sig_a: Sig,
@@ -58,8 +68,9 @@ pub struct EncounterRecord {
     pub pq: Option<PqPart>,
 }
 
-/// Size of a classical record in bytes (SPEC section 5.2).
-pub const RECORD_BYTES: usize = 8 + 32 * 6 + 8 + 64 * 2;
+/// Size of a classical record in bytes (SPEC section 5.2): epoch, six
+/// 32-byte fields (epks, nonces, heads), xbind, rtt, two signatures.
+pub const RECORD_BYTES: usize = 8 + 32 * 7 + 8 + 64 * 2;
 /// Size of a hybrid record in bytes.
 pub const HYBRID_RECORD_BYTES: usize = RECORD_BYTES + 2 * PQ_PK_BYTES + 2 * PQ_SIG_BYTES;
 
@@ -79,6 +90,11 @@ pub enum EncounterError {
     BadSignature,
 }
 
+/// The X25519 binding value both parties sign (wire version 2).
+pub fn xbind(xpk_a: &[u8; 32], xpk_b: &[u8; 32]) -> Hash {
+    h("sakshi/v2/xbind", &[xpk_a, xpk_b])
+}
+
 impl EncounterRecord {
     pub fn unsigned(a: &Hello, b: &Hello, rtt_ns: u64) -> Self {
         EncounterRecord {
@@ -89,6 +105,7 @@ impl EncounterRecord {
             nonce_b: b.nonce,
             head_a: a.head,
             head_b: b.head,
+            xbind: xbind(&a.xpk, &b.xpk),
             rtt_ns,
             sig_a: [0; 64],
             sig_b: [0; 64],
@@ -117,13 +134,14 @@ impl EncounterRecord {
             &self.head_a,
             &self.head_b,
             &rtt,
+            &self.xbind,
         ];
         match &self.pq {
-            None => h("sakshi/v0/encounter", &parts),
+            None => h("sakshi/v2/encounter", &parts),
             Some(p) => {
                 parts.push(&p.epk_a);
                 parts.push(&p.epk_b);
-                h("sakshi/v0/encounter+pq", &parts)
+                h("sakshi/v2/encounter+pq", &parts)
             }
         }
     }
@@ -242,6 +260,7 @@ impl Device {
         rec: &EncounterRecord,
         role: Role,
         my_hello: &Hello,
+        peer_xpk: Option<&[u8; 32]>,
         now_epoch: u64,
         my_rtt_ns: u64,
     ) -> Result<Sig, EncounterError> {
@@ -263,6 +282,17 @@ impl Device {
             || *head != self.chain.head()
         {
             return Err(EncounterError::NotMyHello);
+        }
+        // The record must bind the X25519 key I sent. The binding is a hash
+        // of both keys, so the caller supplies the peer key it received.
+        if let Some(peer_xpk) = peer_xpk {
+            let expect = match role {
+                Role::A => xbind(&my_hello.xpk, peer_xpk),
+                Role::B => xbind(peer_xpk, &my_hello.xpk),
+            };
+            if rec.xbind != expect {
+                return Err(EncounterError::NotMyHello);
+            }
         }
         // In a hybrid record, my ML-DSA key must be the one I offered.
         if rec.pq.is_some() && rec.pq_epk(role) != my_hello.pq_epk.as_deref() {
@@ -308,8 +338,8 @@ pub fn encounter(
     let ha = a.hello(epoch, rng);
     let hb = b.hello(epoch, rng);
     let mut rec = EncounterRecord::unsigned(&ha, &hb, rtt_ns);
-    rec.sig_a = a.sign(&rec, Role::A, &ha, epoch, rtt_ns)?;
-    rec.sig_b = b.sign(&rec, Role::B, &hb, epoch, rtt_ns)?;
+    rec.sig_a = a.sign(&rec, Role::A, &ha, Some(&hb.xpk), epoch, rtt_ns)?;
+    rec.sig_b = b.sign(&rec, Role::B, &hb, Some(&ha.xpk), epoch, rtt_ns)?;
     if rec.is_hybrid() {
         let (pa, pb) = (a.sign_pq(&rec), b.sign_pq(&rec));
         let p = rec.pq.as_mut().unwrap();
