@@ -16,7 +16,8 @@ use rand::RngCore;
 #[derive(Clone, Debug)]
 pub enum Entry {
     /// A co-signed encounter with another device.
-    Encounter(EncounterRecord),
+    /// Boxed: a record is ~430 bytes and most entries may be anchors.
+    Encounter(Box<EncounterRecord>),
     /// A public, unpredictable value (randomness beacon, block hash). Proves
     /// that everything after it in the chain was created after the beacon
     /// was published ("not before").

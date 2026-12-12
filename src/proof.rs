@@ -149,7 +149,7 @@ impl Device {
         let prover_role =
             if record.epk_a == self.id.epk(record.epoch) { Role::A } else { Role::B };
         Ok(Evidence {
-            record: record.clone(),
+            record: (**record).clone(),
             prover_role,
             head_before_anchor: self.chain.head_before(j),
             beacon: *beacon,
@@ -246,18 +246,18 @@ fn check_pq(
     policy: &Policy,
 ) -> Result<(), ProofError> {
     // A hybrid opening must be for the ML-DSA key used in the record.
-    if let (Some(p), Some(epk)) = (&op.pq, rec.pq_epk(role)) {
-        if p.epk != epk {
-            return Err(ProofError::PqIdentityMismatch);
-        }
+    if let (Some(p), Some(epk)) = (&op.pq, rec.pq_epk(role))
+        && p.epk != epk
+    {
+        return Err(ProofError::PqIdentityMismatch);
     }
     if policy.require_pq && (!rec.is_hybrid() || op.pq.is_none()) {
         return Err(ProofError::NotPostQuantum);
     }
-    if let Some(pin) = policy.pinned_pq.get(&op.lt_pub) {
-        if op.pq_fingerprint() != Some(*pin) {
-            return Err(ProofError::PqIdentityMismatch);
-        }
+    if let Some(pin) = policy.pinned_pq.get(&op.lt_pub)
+        && op.pq_fingerprint() != Some(*pin)
+    {
+        return Err(ProofError::PqIdentityMismatch);
     }
     Ok(())
 }

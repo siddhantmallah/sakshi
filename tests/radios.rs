@@ -66,7 +66,7 @@ fn run(
         unreachable!()
     };
     let Step::Done { record, index, .. } = ini.handle(a, &m4, ra)? else { unreachable!() };
-    Ok((record, index))
+    Ok((*record, index))
 }
 
 fn setup() -> (StdRng, SimLedger, Device, Device, u64) {

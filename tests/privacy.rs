@@ -34,6 +34,9 @@ fn setup(n: usize) -> (StdRng, Vec<Device>, u64) {
     (rng, devs, (T0 + 60) / EPOCH_SECS)
 }
 
+/// Every message on the air, tagged with its sender.
+type Wire = Vec<(u8, Vec<u8>)>;
+
 /// Pump the six messages and return everything either side sent, tagged
 /// with the sender (0 = initiator, 1 = responder). Stops at the first error.
 fn capture(
@@ -43,7 +46,7 @@ fn capture(
     dist_a: f64,
     dist_b: f64,
     rng: &mut StdRng,
-) -> (Vec<(u8, Vec<u8>)>, Result<(), SessionError>) {
+) -> (Wire, Result<(), SessionError>) {
     let mut log = Vec::new();
     let (mut ini, m1) = Initiator::start(a, epoch, rng);
     let mut res = Responder::new();

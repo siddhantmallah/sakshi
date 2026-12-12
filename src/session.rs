@@ -71,7 +71,7 @@ pub enum Step {
     Send(Vec<u8>),
     /// The record is committed to this device's chain. If `reply` is set,
     /// send it to the peer so they can commit too.
-    Done { record: EncounterRecord, index: usize, reply: Option<Vec<u8>> },
+    Done { record: Box<EncounterRecord>, index: usize, reply: Option<Vec<u8>> },
 }
 
 pub fn encode_hello(h: &Hello) -> Vec<u8> {
@@ -138,7 +138,7 @@ fn decode_head(msg: &[u8], sender: Role, key: &Hash) -> Result<Hash, SessionErro
 enum IStage {
     AwaitHelloB,
     AwaitHeadB(Hello, Hash),
-    AwaitSignB(EncounterRecord),
+    AwaitSignB(Box<EncounterRecord>),
     Finished,
 }
 
@@ -191,7 +191,7 @@ impl Initiator {
                     out.extend(&pq_sig);
                     rec.pq.as_mut().unwrap().sig_a = pq_sig;
                 }
-                self.stage = IStage::AwaitSignB(rec);
+                self.stage = IStage::AwaitSignB(Box::new(rec));
                 Ok(Step::Send(out))
             }
             // Expecting sig_B: verify and commit.
@@ -288,7 +288,7 @@ impl Responder {
                     p.sig_b = pq_sig;
                 }
                 let index = dev.commit(&rec, Role::B)?;
-                Ok(Step::Done { record: rec, index, reply: Some(out) })
+                Ok(Step::Done { record: Box::new(rec), index, reply: Some(out) })
             }
             RStage::Finished => Err(SessionError::UnexpectedMessage),
         }

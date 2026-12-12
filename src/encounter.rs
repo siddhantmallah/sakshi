@@ -291,7 +291,7 @@ impl Device {
         if *rec.head(role) != self.chain.head() {
             return Err(EncounterError::NotMyHello);
         }
-        Ok(self.chain.append(Entry::Encounter(rec.clone())))
+        Ok(self.chain.append(Entry::Encounter(Box::new(rec.clone()))))
     }
 }
 
