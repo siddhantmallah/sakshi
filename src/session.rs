@@ -41,6 +41,15 @@ pub const HELLO_PQ_MSG_BYTES: usize = HELLO_MSG_BYTES + PQ_PK_BYTES; // 1418
 pub const SIGN_A_PQ_MSG_BYTES: usize = SIGN_A_MSG_BYTES + PQ_SIG_BYTES; // 2494
 pub const SIGN_B_PQ_MSG_BYTES: usize = SIGN_B_MSG_BYTES + PQ_SIG_BYTES; // 2486
 
+/// Key for a ranging session bound to this handshake (SPEC 5.6, 11):
+/// `H("sakshi/v2/ranging", channel_key)`. Both sides derive the same value
+/// only if nobody substituted the X25519 keys; since wire version 2 a
+/// substitution also makes the signatures fail, so a ranging session keyed
+/// with this value cannot be completed by a relay that splits the channel.
+pub fn ranging_key(channel_key: &Hash) -> Hash {
+    crate::crypto::h("sakshi/v2/ranging", &[channel_key])
+}
+
 /// The only thing the core asks of a radio beyond carrying bytes.
 pub trait Ranger {
     /// Round-trip time to the peer in nanoseconds, or `UNRANGED`.
@@ -151,6 +160,7 @@ pub struct Initiator {
     hello: Hello,
     xsecret: [u8; 32],
     stage: IStage,
+    ranging: Option<Hash>,
 }
 
 impl Initiator {
@@ -158,7 +168,7 @@ impl Initiator {
     pub fn start(dev: &Device, epoch: u64, rng: &mut impl RngCore) -> (Self, Vec<u8>) {
         let (hello, xsecret) = dev.hello_with_secret(epoch, rng);
         let msg = encode_hello(&hello);
-        (Initiator { epoch, hello, xsecret, stage: IStage::AwaitHelloB }, msg)
+        (Initiator { epoch, hello, xsecret, stage: IStage::AwaitHelloB, ranging: None }, msg)
     }
 
     pub fn handle(
@@ -173,6 +183,7 @@ impl Initiator {
                 let peer = decode_hello(msg)?;
                 let dh = shared(&self.xsecret, &peer.xpk).ok_or(SessionError::BadChannel)?;
                 let key = channel_key(&dh, &self.hello, &peer);
+                self.ranging = Some(ranging_key(&key));
                 let out = encode_head(Role::A, &key, &self.hello.head);
                 self.stage = IStage::AwaitHeadB(peer, key);
                 Ok(Step::Send(out))
@@ -213,6 +224,11 @@ impl Initiator {
             IStage::Finished => Err(SessionError::UnexpectedMessage),
         }
     }
+
+    /// The ranging key, available once Hello_B has been processed.
+    pub fn ranging_key(&self) -> Option<Hash> {
+        self.ranging
+    }
 }
 
 enum RStage {
@@ -225,6 +241,7 @@ enum RStage {
 /// The device that answers.
 pub struct Responder {
     stage: RStage,
+    ranging: Option<Hash>,
 }
 
 impl Default for Responder {
@@ -235,7 +252,7 @@ impl Default for Responder {
 
 impl Responder {
     pub fn new() -> Self {
-        Responder { stage: RStage::AwaitHelloA }
+        Responder { stage: RStage::AwaitHelloA, ranging: None }
     }
 
     pub fn handle(
@@ -256,6 +273,7 @@ impl Responder {
                 let (mine, xs) = dev.hello_with_secret(now_epoch, rng);
                 let dh = shared(&xs, &peer.xpk).ok_or(SessionError::BadChannel)?;
                 let key = channel_key(&dh, &peer, &mine);
+                self.ranging = Some(ranging_key(&key));
                 let out = encode_hello(&mine);
                 self.stage = RStage::AwaitHeadA { mine, peer, key };
                 Ok(Step::Send(out))
@@ -294,5 +312,10 @@ impl Responder {
             }
             RStage::Finished => Err(SessionError::UnexpectedMessage),
         }
+    }
+
+    /// The ranging key, available once Hello_A has been processed.
+    pub fn ranging_key(&self) -> Option<Hash> {
+        self.ranging
     }
 }

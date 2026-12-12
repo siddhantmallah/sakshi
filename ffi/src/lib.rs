@@ -329,6 +329,16 @@ impl SakshiDevice {
         }
     }
 
+    /// 32-byte key for a ranging session bound to the current handshake,
+    /// once the channel key exists (after the Hello exchange).
+    pub fn session_ranging_key(&self) -> Option<Vec<u8>> {
+        match &self.lock().session {
+            Some(Session::Initiator(i)) => i.ranging_key().map(|k| k.to_vec()),
+            Some(Session::Responder(r)) => r.ranging_key().map(|k| k.to_vec()),
+            None => None,
+        }
+    }
+
     pub fn abort(&self) {
         self.lock().session = None;
     }

@@ -278,9 +278,27 @@ fn substituted_x25519_keys_break_the_handshake() {
     h_b2.extend(seal_head(&k_a, Role::B, &head_b));
     assert_eq!((head_a, head_b), (a.chain.head(), b.chain.head()));
 
+    // Each side's ranging key differs: a relay must run two ranging sessions.
+    assert_ne!(ini.ranging_key(), res.ranging_key());
     let Step::Send(m3) = ini.handle(a, &h_b2, &mut Tof(1.0)).unwrap() else { unreachable!() };
     // B binds (attacker key, xpk_B); A signed (xpk_A, attacker key).
     let err = res.handle(b, &m3, epoch, &mut Tof(1.0), &mut rng).unwrap_err();
     assert_eq!(err, SessionError::Encounter(EncounterError::BadSignature));
     assert_eq!((a.chain.len(), b.chain.len()), (len_a, len_b));
+}
+
+#[test]
+fn both_sides_derive_the_same_ranging_key() {
+    let (mut rng, mut d, epoch) = setup(2);
+    let (a, b) = d.split_at_mut(1);
+    let (mut ini, m1) = Initiator::start(&a[0], epoch, &mut rng);
+    assert!(ini.ranging_key().is_none());
+    let mut res = Responder::new();
+    let Step::Send(m2) = res.handle(&mut b[0], &m1, epoch, &mut Tof(1.0), &mut rng).unwrap()
+    else {
+        unreachable!()
+    };
+    ini.handle(&mut a[0], &m2, &mut Tof(1.0)).unwrap();
+    assert!(ini.ranging_key().is_some());
+    assert_eq!(ini.ranging_key(), res.ranging_key());
 }
