@@ -1,0 +1,189 @@
+/*
+  Sakshi handshake, wire version 1 (SPEC section 5), symbolic model.
+
+  STATUS: written by hand; NOT yet run through tamarin-prover. The tool could
+  not be installed where this was written. Expected outcomes are in
+  README.md and are hypotheses until the model has been run. Check with
+  Tamarin 1.8 or later:
+
+      tamarin-prover --prove sakshi_handshake.spthy
+
+  What is modelled
+    - Long-term/epoch signing keys (one per agent, as the epoch key), a
+      fresh chain head per agent, and key compromise.
+    - Hello (epoch, epk, nonce, xpk) in the clear, Diffie-Hellman, a channel
+      key, sealed chain heads, then both parties sign the transcript, and
+      each commits.
+    - The Dolev-Yao network adversary.
+
+  What is NOT modelled
+    - Ranging and distance (rtt is the constant 'rtt'). Distance bounding
+      needs a physical-layer model in the style of Mauw et al. and is
+      future work.
+    - Pseudonym unlinkability across epochs (needs diff-equivalence).
+    - Chain growth, anchors, proofs and verification.
+    - The post-quantum half.
+*/
+
+theory SakshiHandshake
+begin
+
+builtins: diffie-hellman, signing, symmetric-encryption, hashing
+
+/* ---------- environment ---------- */
+
+// One signing key per agent (this plays the role of the epoch key).
+rule Register:
+  [ Fr(~ltk) ]
+  --[ Reg($A, pk(~ltk)) ]->
+  [ !Ltk($A, ~ltk), Out(pk(~ltk)) ]
+
+// One current chain head per agent. It is secret.
+rule Chain:
+  [ Fr(~hd) ]
+  --[ HeadOf($A, ~hd) ]->
+  [ !Head($A, ~hd) ]
+
+rule Corrupt:
+  [ !Ltk(A, ltk) ]
+  --[ Corrupt(A) ]->
+  [ Out(ltk) ]
+
+restriction OneKeyPerAgent:
+  "All A k1 k2 #i #j. Reg(A, k1) @ i & Reg(A, k2) @ j ==> #i = #j"
+
+restriction OneHeadPerAgent:
+  "All A h1 h2 #i #j. HeadOf(A, h1) @ i & HeadOf(A, h2) @ j ==> #i = #j"
+
+restriction Equality:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+/* ---------- initiator A ---------- */
+
+// 1. A -> B : Hello_A = (epoch, epk_A, nonce_A, xpk_A)
+rule I_Hello:
+  [ Fr(~xs), Fr(~na), !Ltk($A, ltk) ]
+  --[ IHello($A, ~na) ]->
+  [ Out(<'hello', 'e1', pk(ltk), ~na, 'g'^~xs>),
+    IWait1($A, ltk, ~xs, ~na) ]
+
+// 3. A receives Hello_B, derives the channel key, sends its sealed head.
+rule I_Head:
+  let xa = 'g'^~xs
+      k  = h(<'channel', xb^~xs, ~na, nb, xa, xb, pk(ltk), eb>)
+  in
+  [ IWait1($A, ltk, ~xs, ~na),
+    !Head($A, hd),
+    In(<'hello', 'e1', eb, nb, xb>) ]
+  --[ ISentHead($A, hd, xa, xb) ]->
+  [ Out(<'headA', senc(hd, k)>),
+    IWait2($A, ltk, hd, ~na, nb, eb, k) ]
+
+// 5. A receives the sealed head of B and sends sig_A over the transcript.
+rule I_Sign:
+  let t = <'enc', 'e1', pk(ltk), eb, na, nb, hd, hb, 'rtt'>
+  in
+  [ IWait2($A, ltk, hd, na, nb, eb, k),
+    In(<'headB', senc(hb, k)>) ]
+  --[ ISigned($A, pk(ltk), eb, na, nb, hd, hb) ]->
+  [ Out(<'sigA', sign(t, ltk)>),
+    IWait3($A, ltk, hd, na, nb, eb, hb) ]
+
+// 7. A verifies sig_B and commits the record.
+rule I_Commit:
+  let t = <'enc', 'e1', pk(ltk), eb, na, nb, hd, hb, 'rtt'>
+  in
+  [ IWait3($A, ltk, hd, na, nb, eb, hb),
+    In(<'sigB', sb>) ]
+  --[ Eq(verify(sb, t, eb), true),
+      ICommit($A, pk(ltk), eb, na, nb, hd, hb) ]->
+  [ ]
+
+/* ---------- responder B ---------- */
+
+// 2. B receives Hello_A and answers with Hello_B.
+rule R_Hello:
+  let xr = 'g'^~ys
+      k  = h(<'channel', xi^~ys, ni, ~nb, xi, xr, ei, pk(ltk)>)
+  in
+  [ In(<'hello', 'e1', ei, ni, xi>),
+    Fr(~ys), Fr(~nb),
+    !Ltk($B, ltk), !Head($B, hd) ]
+  --[ RHello($B, ~nb) ]->
+  [ Out(<'hello', 'e1', pk(ltk), ~nb, xr>),
+    RWait1($B, ltk, hd, ~ys, ~nb, ei, ni, xi, k) ]
+
+// 4. B receives the sealed head of A and sends its own.
+rule R_Head:
+  [ RWait1($B, ltk, hd, ~ys, nb, ei, ni, xi, k),
+    In(<'headA', senc(ha, k)>) ]
+  --[ RGotHead($B, ha, xi, 'g'^~ys) ]->
+  [ Out(<'headB', senc(hd, k)>),
+    RWait2($B, ltk, hd, nb, ei, ni, ha) ]
+
+// 6. B receives sig_A, verifies, signs, commits and replies sig_B.
+rule R_Commit:
+  let t = <'enc', 'e1', ei, pk(ltk), ni, nb, ha, hd, 'rtt'>
+  in
+  [ RWait2($B, ltk, hd, nb, ei, ni, ha),
+    In(<'sigA', sa>) ]
+  --[ Eq(verify(sa, t, ei), true),
+      RCommit($B, ei, pk(ltk), ni, nb, ha, hd) ]->
+  [ Out(<'sigB', sign(t, ltk)>) ]
+
+/* ---------- lemmas ---------- */
+
+// Sanity: the honest run completes on both sides with nobody corrupted.
+lemma executable:
+  exists-trace
+  "Ex A B ea eb na nb ha hb #i #j.
+       ICommit(A, ea, eb, na, nb, ha, hb) @ i
+     & RCommit(B, ea, eb, na, nb, ha, hb) @ j
+     & not (Ex X #r. Corrupt(X) @ r)"
+
+// Authentication of the initiator to the responder: if B commits a record
+// naming key ea, then the owner of ea signed the same transcript (same
+// keys, nonces and heads), unless that owner's key was compromised.
+lemma agreement_to_responder:
+  "All B ea eb na nb ha hb #j.
+       RCommit(B, ea, eb, na, nb, ha, hb) @ j
+     ==> (Ex A #i. ISigned(A, ea, eb, na, nb, ha, hb) @ i & #i < #j)
+       | (Ex X #r1 #r2. Reg(X, ea) @ r1 & Corrupt(X) @ r2)"
+
+// Authentication of the responder to the initiator.
+lemma agreement_to_initiator:
+  "All A ea eb na nb ha hb #i.
+       ICommit(A, ea, eb, na, nb, ha, hb) @ i
+     ==> (Ex B #j. RCommit(B, ea, eb, na, nb, ha, hb) @ j & #j < #i)
+       | (Ex X #r1 #r2. Reg(X, eb) @ r1 & Corrupt(X) @ r2)"
+
+// Freshness: each initiator commit matches at most one responder commit,
+// so a record cannot be replayed into a second session.
+lemma no_replay:
+  "All B1 B2 ea eb na nb ha hb #j1 #j2.
+       RCommit(B1, ea, eb, na, nb, ha, hb) @ j1
+     & RCommit(B2, ea, eb, na, nb, ha, hb) @ j2
+     ==> #j1 = #j2"
+
+// Secrecy of a chain head against a passive observer. The two devices
+// agree on the Diffie-Hellman keys (nobody substituted them), and neither
+// owner is corrupted: then the adversary never learns the head.
+lemma head_secret_if_channel_unmodified:
+  "All A B hd xa xb #i #j.
+       ISentHead(A, hd, xa, xb) @ i
+     & RGotHead(B, hd, xa, xb) @ j
+     & not (Ex #r. Corrupt(A) @ r)
+     & not (Ex #r. Corrupt(B) @ r)
+     ==> not (Ex #k. K(hd) @ k)"
+
+// Documented limitation: an ACTIVE attacker who substitutes the Diffie-
+// Hellman keys can read the heads. Expected to be satisfiable. This is why
+// SPEC 5.6 promises protection only against passive observers.
+lemma active_attacker_can_learn_head:
+  exists-trace
+  "Ex A hd xa xb #i #k.
+       ISentHead(A, hd, xa, xb) @ i
+     & K(hd) @ k
+     & not (Ex X #r. Corrupt(X) @ r)"
+
+end
