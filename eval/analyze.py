@@ -1,0 +1,198 @@
+"""Summarise raw CSVs in eval/results into Markdown tables.
+
+    python eval/analyze.py > eval/results/SUMMARY.md
+
+Only files that exist are summarised; nothing is estimated or filled in.
+Percentiles use the 'inclusive' method of statistics.quantiles.
+"""
+import csv
+import glob
+import os
+import statistics as st
+from collections import defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RES = os.path.join(HERE, "results")
+
+
+def rows(path):
+    with open(path, newline="") as f:
+        meta = []
+        lines = []
+        for line in f:
+            (meta if line.startswith("#") else lines).append(line)
+    return meta, list(csv.DictReader(lines))
+
+
+def pct(xs, p):
+    if len(xs) == 1:
+        return xs[0]
+    return st.quantiles(xs, n=100, method="inclusive")[p - 1]
+
+
+def fmt_ms(ns):
+    return f"{ns / 1e6:.3f}"
+
+
+def bench():
+    for path in sorted(glob.glob(os.path.join(RES, "bench-*.csv"))):
+        meta, rs = rows(path)
+        print(f"\n### Crypto core timings: `{os.path.basename(path)}`\n")
+        for m in meta:
+            print(f"> {m.strip()[1:].strip()}  ")
+        g = defaultdict(list)
+        for r in rs:
+            g[(r["op"], r["mode"])].append(int(r["ns"]))
+        print("\n| Operation | Mode | n | median ms | p95 ms | p99 ms | max ms |")
+        print("| --- | --- | --- | --- | --- | --- | --- |")
+        for (op, mode), xs in sorted(g.items()):
+            xs.sort()
+            print(f"| {op} | {mode} | {len(xs)} | {fmt_ms(st.median(xs))} | {fmt_ms(pct(xs, 95))} | "
+                  f"{fmt_ms(pct(xs, 99))} | {fmt_ms(xs[-1])} |")
+
+
+def ble_runs():
+    for path in sorted(glob.glob(os.path.join(RES, "ble-runs*.csv"))):
+        meta, rs = rows(path)
+        print(f"\n### BLE handshakes, laptop initiator: `{os.path.basename(path)}`\n")
+        for m in meta:
+            print(f"> {m.strip()[1:].strip()}  ")
+        g = defaultdict(list)
+        for r in rs:
+            g[(r["label"], r["attack"], r["mode"])].append(r)
+        print("\n| Condition | Attack | Mode | n | success | median handshake ms | p95 ms | median connect ms | "
+              "protocol bytes (sent+recv) | GATT bytes | median RTT hint ms | failures (stage: count) |")
+        print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        for (label, attack, mode), rr in g.items():
+            ok = [r for r in rr if r["ok"] == "true"]
+            hs = sorted(float(r["handshake_ms"]) for r in ok)
+            cn = sorted(float(r["connect_ms"]) for r in rr if float(r["connect_ms"] or 0) > 0)
+            rtt = sorted(int(r["rtt_median_us"]) / 1000 for r in ok if r["rtt_median_us"])
+            fails = defaultdict(int)
+            for r in rr:
+                if r["ok"] != "true":
+                    fails[r["fail_stage"]] += 1
+            pb = {int(r["proto_sent"]) + int(r["proto_recv"]) for r in ok}
+            gb = sorted(int(r["gatt_sent"]) + int(r["gatt_recv"]) for r in ok)
+            print(f"| {label} | {attack} | {mode} | {len(rr)} | {len(ok)}/{len(rr)} | "
+                  f"{st.median(hs):.0f} | {pct(hs, 95):.0f} | " if hs else f"| {label} | {attack} | {mode} | {len(rr)} | 0/{len(rr)} | – | – | ",
+                  end="")
+            print(f"{st.median(cn):.0f} | " if cn else "– | ", end="")
+            print(f"{'/'.join(map(str, sorted(pb))) or '–'} | {st.median(gb):.0f} | " if gb else "– | – | ", end="")
+            print(f"{st.median(rtt):.1f} | " if rtt else "– | ", end="")
+            print(", ".join(f"{k}: {v}" for k, v in fails.items()) or "none", "|")
+        reasons = defaultdict(int)
+        for r in rs:
+            if r["ok"] != "true":
+                reasons[(r["label"], r["attack"], r["reason"][:90])] += 1
+        if reasons:
+            print("\nFailure reasons:\n")
+            for (label, attack, reason), n in sorted(reasons.items()):
+                print(f"- {label} / {attack}: {n} x `{reason}`")
+
+
+def rtts():
+    for path in sorted(glob.glob(os.path.join(RES, "ble-rtt*.csv"))):
+        meta, rs = rows(path)
+        g = defaultdict(list)
+        for r in rs:
+            g[(r["label"], r["delay_ms"])].append(int(r["rtt_us"]) / 1000)
+        print(f"\n### GATT round-trip time (proximity hint): `{os.path.basename(path)}`\n")
+        print("| Condition | Added delay ms | n | min ms | median ms | p95 ms | max ms |")
+        print("| --- | --- | --- | --- | --- | --- | --- |")
+        for (label, d), xs in g.items():
+            xs.sort()
+            print(f"| {label} | {d} | {len(xs)} | {xs[0]:.1f} | {st.median(xs):.1f} | {pct(xs, 95):.1f} | {xs[-1]:.1f} |")
+
+
+def phone_handshakes():
+    for path in sorted(glob.glob(os.path.join(RES, "**", "handshakes_phone.csv"), recursive=True)):
+        meta, rs = rows(path)
+        print(f"\n### Phone-side handshake log: `{os.path.relpath(path, RES)}`\n")
+        for m in meta:
+            print(f"> {m.strip()[1:].strip()}  ")
+        ok = [r for r in rs if r["ok"] == "true"]
+        hs = sorted(float(r["handshake_ms"]) for r in ok)
+        print(f"\n- rows: {len(rs)}, successful: {len(ok)}")
+        if hs:
+            print(f"- phone-measured handshake (Hello received to Sign_B confirmed): median {st.median(hs):.0f} ms, "
+                  f"p95 {pct(hs, 95):.0f} ms, n={len(hs)}")
+        mtus = sorted({r['mtu'] for r in rs})
+        print(f"- negotiated ATT MTU values seen: {', '.join(mtus)}")
+
+
+def battery():
+    for path in sorted(glob.glob(os.path.join(RES, "**", "battery_phone.csv"), recursive=True)):
+        meta, rs = rows(path)
+        print(f"\n### Battery: `{os.path.relpath(path, RES)}`\n")
+        for m in meta:
+            print(f"> {m.strip()[1:].strip()}  ")
+        g = defaultdict(list)
+        for r in rs:
+            g[(r["run"], r["mode"])].append(r)
+        print("\n| Run | Mode | minutes | unplugged throughout | charge used mAh | mAh per hour | level % start→end |")
+        print("| --- | --- | --- | --- | --- | --- | --- |")
+        for (run, mode), rr in g.items():
+            a, b = rr[0], rr[-1]
+            mins = (int(b["elapsed_s"]) - int(a["elapsed_s"])) / 60
+            unplugged = all(r["plugged"] == "0" for r in rr)
+            used = (int(a["charge_counter_uah"]) - int(b["charge_counter_uah"])) / 1000
+            per_h = used / (mins / 60) if mins > 0 else float("nan")
+            print(f"| {run} | {mode} | {mins:.0f} | {unplugged} | {used:.1f} | {per_h:.1f} | {a['level_pct']}→{b['level_pct']} |")
+
+
+def adverts():
+    for path in sorted(glob.glob(os.path.join(RES, "adverts*.csv"))):
+        meta, rs = rows(path)
+        if not rs:
+            continue
+        print(f"\n### Advertising address and token rotation: `{os.path.basename(path)}`\n")
+        seq = []
+        for r in rs:
+            key = (r["address"], r["token"])
+            if not seq or seq[-1][0] != key:
+                seq.append([key, int(r["ts_ms"]), int(r["ts_ms"])])
+            else:
+                seq[-1][2] = int(r["ts_ms"])
+        addrs, toks = [], []
+        for (addr, tok), t0, t1 in seq:
+            if not addrs or addrs[-1][0] != addr:
+                addrs.append([addr, t0, t1])
+            else:
+                addrs[-1][2] = t1
+            if tok and (not toks or toks[-1][0] != tok):
+                toks.append([tok, t0, t1])
+            elif tok:
+                toks[-1][2] = t1
+        span = (int(rs[-1]["ts_ms"]) - int(rs[0]["ts_ms"])) / 60000
+        print(f"- observed for {span:.1f} min, {len(rs)} advertisement reports")
+        print(f"- distinct addresses: {len({a[0] for a in addrs})}; address changes: {len(addrs) - 1}")
+        print(f"- distinct tokens: {len({t[0] for t in toks})}; token changes: {len(toks) - 1}")
+        if len(addrs) > 2:
+            gaps = [(addrs[i + 1][1] - addrs[i][1]) / 60000 for i in range(1, len(addrs) - 1)]
+            print(f"- interval between address changes (excluding first/last partial): "
+                  f"median {st.median(gaps):.1f} min, min {min(gaps):.1f}, max {max(gaps):.1f}")
+
+
+def e2e():
+    path = os.path.join(RES, "anchors_e2e.csv")
+    if not os.path.exists(path):
+        return
+    meta, rs = rows(path)
+    print("\n### Real anchors end to end (`anchors_e2e.csv`)\n")
+    for m in meta:
+        print(f"> {m.strip()[1:].strip()}  ")
+    print("\n| Run | Phase | Key | Value |\n| --- | --- | --- | --- |")
+    for r in rs:
+        print(f"| {r['dir']} | {r['phase']} | {r['key']} | {r['value']} |")
+
+
+if __name__ == "__main__":
+    print("# Sakshi evaluation summary (generated by eval/analyze.py from eval/results)")
+    bench()
+    ble_runs()
+    rtts()
+    phone_handshakes()
+    battery()
+    adverts()
+    e2e()

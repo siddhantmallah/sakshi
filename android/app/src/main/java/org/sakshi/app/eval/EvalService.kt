@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.sakshi.app.SakshiApp
 import org.sakshi.app.ble.Binding
+import org.sakshi.app.ble.bestEffort
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -129,9 +130,9 @@ class EvalService : Service() {
 
     @SuppressLint("MissingPermission")
     override fun onDestroy() {
-        runCatching { getSystemService(BluetoothManager::class.java).adapter.bluetoothLeScanner?.stopScan(scanCb) }
+        bestEffort { getSystemService(BluetoothManager::class.java).adapter.bluetoothLeScanner?.stopScan(scanCb) }
         val app = application as SakshiApp
-        runCatching { app.meet.stopScan(); app.meet.stopDiscoverable() }
+        bestEffort { app.meet.stopScan(); app.meet.stopDiscoverable() }
         wake?.let { if (it.isHeld) it.release() }
         job?.cancel()
         super.onDestroy()

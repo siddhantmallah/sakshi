@@ -1,1 +1,4 @@
 target/
+# evaluation state files contain secret keys (unencrypted, test only)
+eval/results/**/*.state
+eval/results/pc-state.bin

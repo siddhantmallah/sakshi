@@ -237,7 +237,7 @@ class MeetController(
             repo.addMeta(EncounterMeta(index, System.currentTimeMillis(), "hint", "BLE GATT round trip", hint, null))
             if (repo.shareOpening) indicate(d, Binding.ctrl(Binding.OPENING, dev.openingForRecord(index.toULong())))
             // Give the peer a moment to send its opening, if its owner chose to.
-            if (pendingOpening == null) runCatching {
+            if (pendingOpening == null) bestEffort {
                 withTimeout(1_500) {
                     val m = inbox.receive()
                     if (Binding.isCtrl(m, Binding.OPENING)) pendingOpening = m.copyOfRange(2, m.size)
@@ -254,7 +254,7 @@ class MeetController(
         } catch (e: Throwable) {
             dev.abort()
             val reason = e.message ?: e.javaClass.simpleName
-            runCatching { if (peer == d) indicate(d, Binding.ctrl(Binding.ABORT, reason.toByteArray())) }
+            bestEffort { if (peer == d) indicate(d, Binding.ctrl(Binding.ABORT, reason.toByteArray())) }
             val hsMs = if (tHello == 0L) 0.0 else (SystemClock.elapsedRealtimeNanos() - tHello) / 1e6
             logRun("B", false, stage, reason, hsMs, (SystemClock.elapsedRealtimeNanos() - tStart) / 1e6, rtts)
             lastResult.value = "Handshake failed at $stage: $reason"
@@ -412,6 +412,8 @@ class MeetController(
         val tStart = SystemClock.elapsedRealtimeNanos()
         var tHello = 0L
         var mtu = 23
+        // The settings-based overload exists only from API 37; minSdk is 33.
+        @Suppress("DEPRECATION")
         val gatt = bt.adapter.getRemoteDevice(address).connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
         try {
             check(withTimeout(15_000) { connected.await() }) { "connection failed" }
@@ -477,8 +479,8 @@ class MeetController(
             val hsMs = (SystemClock.elapsedRealtimeNanos() - tHello) / 1e6
             repo.save()
             repo.addMeta(EncounterMeta(index, System.currentTimeMillis(), "hint", "BLE GATT round trip", rtts.minOrNull(), null))
-            if (repo.shareOpening) runCatching { send(Binding.ctrl(Binding.OPENING, dev.openingForRecord(index.toULong()))) }
-            runCatching {
+            if (repo.shareOpening) bestEffort { send(Binding.ctrl(Binding.OPENING, dev.openingForRecord(index.toULong()))) }
+            bestEffort {
                 withTimeout(1_500) {
                     val m = inbox.receive()
                     if (Binding.isCtrl(m, Binding.OPENING)) {

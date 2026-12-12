@@ -1,0 +1,12 @@
+# cpu=Intel64 Family 6 Model 189 Stepping 1, GenuineIntel os=Windows-10-10.0.26300-SP0 script=eval/anchor_e2e.py
+ts_unix,dir,phase,key,value
+1797058559,eval/results/e2e-1,start,drand_round,34751729
+1797058559,eval/results/e2e-1,start,drand_fetch_ms,1732
+1797058559,eval/results/e2e-1,start,drand_age_at_fetch_s,3.5
+1797058559,eval/results/e2e-1,start,ots_submit_ms,2415
+1797058559,eval/results/e2e-1,start,ots_calendars_ok,2
+1797058559,eval/results/e2e-1,start,ots_receipt_bytes,242/205
+1797058559,eval/results/e2e-1,start,ots_errors,none
+1797058559,eval/results/e2e-1,start,proof_bytes,2343
+1797058568,eval/results/e2e-1,finish,verify_exit,1
+1797058568,eval/results/e2e-1,finish,bitcoin_block_time,pending

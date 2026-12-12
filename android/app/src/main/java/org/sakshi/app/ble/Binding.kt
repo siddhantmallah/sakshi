@@ -60,3 +60,11 @@ data class AirStats(
     var gattSent: Int = 0, var gattRecv: Int = 0,
     var valuesSent: Int = 0, var valuesRecv: Int = 0,
 )
+
+/** A step that may fail without affecting the result (e.g. optional extras, cleanup). */
+inline fun bestEffort(block: () -> Unit) {
+    try {
+        block()
+    } catch (_: Exception) {
+    }
+}
