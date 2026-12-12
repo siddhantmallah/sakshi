@@ -44,3 +44,11 @@ ts_unix,dir,phase,key,value
 1797079000,eval/results/e2e-2,finish,bitcoin_block_time,pending
 1797079003,eval/results/e2e-3,finish,verify_exit,1
 1797079003,eval/results/e2e-3,finish,bitcoin_block_time,pending
+1797097182,eval/results/e2e-2,finish,verify_exit,0
+1797097182,eval/results/e2e-2,finish,bitcoin_block_time,1797077120
+1797097182,eval/results/e2e-2,finish,submit_to_block_time_s,4162
+1797097182,eval/results/e2e-2,finish,bracket_width_s,4169
+1797097194,eval/results/e2e-3,finish,verify_exit,0
+1797097194,eval/results/e2e-3,finish,bitcoin_block_time,1797077120
+1797097194,eval/results/e2e-3,finish,submit_to_block_time_s,4127
+1797097194,eval/results/e2e-3,finish,bracket_width_s,4133

@@ -9,7 +9,7 @@ cryptographic core and simulates the radio and the public timeline.
 ## Run it
 
 ```
-cargo test             # 35 tests: attacks, radios, post-quantum, handshake privacy
+cargo test --workspace # 45 tests: attacks, radios, post-quantum, handshake privacy, encoding, FFI
 cargo run --release    # narrated demo and timings
 ```
 

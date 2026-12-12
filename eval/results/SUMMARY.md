@@ -120,9 +120,34 @@
 | attack-tamper-head | TamperHead | classical | 30 | 0/30 | 0/20 | – | – | 5712 | – | – | – | head: 20, connect: 10 |
 | attack-relay-delay-50 | RelayDelay | classical | 30 | 24/30 | 24/26 | 4701 | 6330 | 6246 | 1764 | 2000 | 212.4 | connect: 4, sign: 2 |
 | attack-relay-delay-500 | RelayDelay | classical | 30 | 23/30 | 23/28 | 9963 | 11185 | 6490 | 1764 | 2000 | 600.4 | sign: 5, connect: 2 |
+| check-0.5m | None | classical | 1 | 1/1 | 1/1 | 2847 | 2847 | 8392 | 1764 | 2000 | 119.6 | none |
+| check2-0.5m | None | classical | 1 | 0/1 | 0/0 | – | – | – | – | – | – | scan: 1 |
+| check3 | None | classical | 1 | 1/1 | 1/1 | 1741 | 1741 | 4040 | 452 | 686 | 120.3 | none |
+| 0.5m-los | None | classical | 30 | 25/30 | 25/25 | 1921 | 3017 | 5938 | 452 | 686 | 120.0 | connect: 3, scan: 2 |
+| 1m-los | None | classical | 30 | 27/30 | 27/28 | 1816 | 1962 | 5695 | 452 | 686 | 120.0 | connect: 2, sign: 1 |
+| 2m-los | None | classical | 30 | 28/30 | 28/28 | 1860 | 1960 | 5701 | 452 | 686 | 120.0 | connect: 2 |
+| 5m-los | None | classical | 30 | 29/30 | 29/30 | 1861 | 1934 | 5711 | 452 | 686 | 120.0 | sign: 1 |
+| 10m-los | None | classical | 30 | 22/30 | 22/26 | 1860 | 2035 | 5690 | 452 | 686 | 120.0 | sign: 4, connect: 4 |
+| void-2m-wall-not-placed | None | classical | 15 | 13/15 | 13/13 | 1816 | 1945 | 5686 | 452 | 686 | 120.1 | connect: 2 |
+| 2m-wall | None | classical | 30 | 26/30 | 26/27 | 1861 | 3045 | 5739 | 452 | 686 | 120.2 | connect: 3, sign: 1 |
+| 5m-wall | None | classical | 30 | 23/30 | 23/24 | 2041 | 2343 | 5014 | 452 | 686 | 120.5 | scan: 1, connect: 5, sign: 1 |
 
 Failure reasons:
 
+- 0.5m-los / None: 3 x `connect: Not connected`
+- 0.5m-los / None: 2 x `no Sakshi advertisement heard in 8 s`
+- 10m-los / None: 4 x `connect: Not connected`
+- 10m-los / None: 4 x `phone aborted: reason=Encounter(WrongEpoch)`
+- 1m-los / None: 2 x `connect: Not connected`
+- 1m-los / None: 1 x `phone aborted: reason=Encounter(WrongEpoch)`
+- 2m-los / None: 2 x `connect: Not connected`
+- 2m-wall / None: 3 x `connect: Not connected`
+- 2m-wall / None: 1 x `phone aborted: reason=Encounter(WrongEpoch)`
+- 5m-los / None: 1 x `phone aborted: reason=Encounter(WrongEpoch)`
+- 5m-wall / None: 2 x `connect: Not connected`
+- 5m-wall / None: 3 x `discover: Not connected`
+- 5m-wall / None: 1 x `no Sakshi advertisement heard in 8 s`
+- 5m-wall / None: 1 x `phone aborted: reason=Encounter(WrongEpoch)`
 - attack-relay-delay-50 / RelayDelay: 4 x `connect: Not connected`
 - attack-relay-delay-50 / RelayDelay: 2 x `phone aborted: reason=Encounter(WrongEpoch)`
 - attack-relay-delay-500 / RelayDelay: 2 x `connect: Not connected`
@@ -138,6 +163,7 @@ Failure reasons:
 - attack-wrong-epoch / WrongEpoch: 2 x `no Sakshi advertisement heard in 8 s`
 - attack-wrong-epoch / WrongEpoch: 26 x `phone aborted: reason=Encounter(WrongEpoch)`
 - attack-wrong-epoch / WrongEpoch: 1 x `subscribe: Windows UWP threw error on subscribe: GattCommunicationStatus(1)`
+- check2-0.5m / None: 1 x `no Sakshi advertisement heard in 8 s`
 - desk-classical-k0 / None: 6 x `connect: Not connected`
 - desk-classical-k5 / None: 6 x `connect: Not connected`
 - lt1m-los-classical-k0-v2 / None: 2 x `connect: Not connected`
@@ -148,6 +174,32 @@ Failure reasons:
 - smoke / None: 1 x `connect: Not connected`
 - smoke / None: 7 x `write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not val`
 - smoke3 / None: 1 x `connect: Not connected`
+- void-2m-wall-not-placed / None: 2 x `connect: Not connected`
+
+### Failure rate vs distance (classical, K = 5, phone unplugged; `ble-runs.csv`)
+
+Failure classes: *epoch* = phone aborted with WrongEpoch; *rotation* = scan or connect failure that started between 2 s before and 9 s after a minute boundary; *other* = any other failure.
+
+| Condition | n | success | 95% CI (Wilson) | median RSSI dBm | median handshake ms | p95 ms | median RTT hint ms | epoch | rotation | other |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.5m-los | 30 | 25/30 | 0.66-0.93 | -42.0 | 1921 | 3017 | 120.0 | 0 | 3 | 2 |
+| 1m-los | 30 | 27/30 | 0.74-0.97 | -63.0 | 1816 | 1962 | 120.0 | 1 | 2 | 0 |
+| 2m-los | 30 | 28/30 | 0.79-0.98 | -63.0 | 1860 | 1960 | 120.0 | 0 | 2 | 0 |
+| 5m-los | 30 | 29/30 | 0.83-0.99 | -59.0 | 1861 | 1934 | 120.0 | 1 | 0 | 0 |
+| 10m-los | 30 | 22/30 | 0.56-0.86 | -60.0 | 1860 | 2035 | 120.0 | 4 | 4 | 0 |
+| 2m-wall | 30 | 26/30 | 0.70-0.95 | -80.5 | 1861 | 3045 | 120.2 | 1 | 2 | 1 |
+| 5m-wall | 30 | 23/30 | 0.59-0.88 | -91.0 | 2041 | 2343 | 120.5 | 1 | 1 | 5 |
+
+### Failures and the epoch boundary (all honest over-the-air conditions)
+
+Conditions: lt1m-los-classical-k5-v2, lt1m-los-classical-k0-v2, lt1m-los-hybrid-k5, 0.5m-los, 1m-los, 2m-los, 5m-los, 10m-los, 2m-wall, 5m-wall.
+
+| Run started | runs | succeeded | scan/connect failures | WrongEpoch aborts |
+| --- | --- | --- | --- | --- |
+| 2 s before to 9 s after a minute boundary | 57 | 38 | 19 | 0 |
+| any other time | 243 | 222 | 12 | 9 |
+
+WrongEpoch aborts started at these seconds into the minute: 49.8, 51.5, 52.9, 53.0, 53.1, 53.3, 53.6, 53.8, 53.8.
 
 ### GATT round-trip time (proximity hint): `ble-rtt.csv`
 
@@ -160,6 +212,16 @@ Failure reasons:
 | lt1m-los-hybrid-k5 | 0 | 130 | 116.7 | 120.1 | 180.0 | 422.3 |
 | attack-relay-delay-50 | 50 | 130 | 119.0 | 209.4 | 461.4 | 1228.4 |
 | attack-relay-delay-500 | 500 | 140 | 576.6 | 600.8 | 819.8 | 1285.1 |
+| check-0.5m | 0 | 5 | 87.6 | 119.6 | 227.8 | 239.4 |
+| check3 | 0 | 5 | 119.0 | 120.3 | 120.5 | 120.5 |
+| 0.5m-los | 0 | 125 | 71.8 | 120.0 | 238.0 | 1800.2 |
+| 1m-los | 0 | 140 | 118.3 | 120.0 | 179.7 | 181.7 |
+| 2m-los | 0 | 140 | 83.3 | 120.0 | 179.5 | 180.8 |
+| 5m-los | 0 | 150 | 86.8 | 120.0 | 177.1 | 216.6 |
+| 10m-los | 0 | 130 | 118.6 | 120.1 | 179.7 | 180.6 |
+| void-2m-wall-not-placed | 0 | 65 | 118.7 | 120.1 | 180.1 | 180.5 |
+| 2m-wall | 0 | 135 | 112.9 | 120.2 | 183.0 | 479.5 |
+| 5m-wall | 0 | 120 | 112.4 | 120.4 | 180.8 | 240.9 |
 
 ### Phone-side handshake log: `phone\handshakes_phone.csv`
 
@@ -235,3 +297,11 @@ Failure reasons:
 | eval/results/e2e-2 | finish | bitcoin_block_time | pending |
 | eval/results/e2e-3 | finish | verify_exit | 1 |
 | eval/results/e2e-3 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-2 | finish | verify_exit | 0 |
+| eval/results/e2e-2 | finish | bitcoin_block_time | 1797077120 |
+| eval/results/e2e-2 | finish | submit_to_block_time_s | 4162 |
+| eval/results/e2e-2 | finish | bracket_width_s | 4169 |
+| eval/results/e2e-3 | finish | verify_exit | 0 |
+| eval/results/e2e-3 | finish | bitcoin_block_time | 1797077120 |
+| eval/results/e2e-3 | finish | submit_to_block_time_s | 4127 |
+| eval/results/e2e-3 | finish | bracket_width_s | 4133 |
