@@ -29,6 +29,8 @@ Ultra 7 258V) with a Samsung SM-S948B (Android 17, API 37) over USB.
 - Android: SDK with platform 37.2 (AGP downloads it), NDK 27.1, JDK 25,
   `rustup target add aarch64-linux-android`, `cargo install cargo-ndk`.
 
+On Windows, run everything below from Git Bash after `source ./env-windows.sh`.
+
 ## Core, CLI, tests
 
     cargo test --workspace --release      # 45 tests
