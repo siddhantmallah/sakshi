@@ -28,4 +28,33 @@ the first Sakshi advertisement heard in the current scan. Remaining connect
 failures are Windows connection set-up failures, also before any Sakshi
 message.
 
-Distances other than "under 1 m" and the wall cases have not been run.
+## Distance series (2026-12-12, 21:36-22:47 IST)
+
+Phone unplugged from USB for every distance run (the cable does not reach
+5 m), hybrid off (checked from the byte counts: 222 protocol bytes received,
+14 indications), Sakshi app at commit 72651b2 (state sealed with a
+StrongBox-wrapped data key; before that commit each post-handshake save took
+about 8 s). Laptop not moved; the operator moved the phone and was asked to
+measure centre to centre with a tape and to keep out of the line between
+the devices. Distances are as reported by the operator, not checked by us.
+
+| Label | Distance and path | Notes |
+| --- | --- | --- |
+| check-0.5m, check2-0.5m, check3 | single check runs | not used: check-0.5m was still hybrid; check2 found no advertisement because the app had stopped (ANR, fixed in 72651b2); check3 verified classical after the fix (phone plugged in) |
+| 0.5m-los | 0.5 m, line of sight | runs 28-29 heard no advertisement; a scan right after heard the phone at -92 dBm, then -40 dBm, so the path was probably blocked or the phone moved. The operator was asked and did not say. Kept as failures |
+| 1m-los | 1 m, line of sight | |
+| 2m-los | 2 m, line of sight | |
+| 5m-los | 5 m, line of sight | |
+| 10m-los | 10 m, line of sight | |
+| void-2m-wall-not-placed | phone still beside the laptop, on USB | started as "2m-wall" before the phone had been moved; stopped by the operator after 15 runs and relabelled. Not a wall condition; not used |
+
+## Failures cluster at the epoch boundary
+
+`ts_utc_ms` is taken at the start of each run (before the scan). Every
+`WrongEpoch` abort started 52.9-53.8 s into a UTC minute: scan and connect
+take about 6 s, so the phone receives the laptop's Sign message after the
+minute changed. 16 of 18 connect failures (in the lt1m v2, hybrid and
+distance conditions) started between 2 s before and 9 s after a minute
+boundary, when the phone rotates its address. In 10m-los the run cadence
+(about 9.6 s, shortened after each failure) locked onto that phase, which is
+why that condition has 4 of each.
