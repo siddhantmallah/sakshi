@@ -1,0 +1,7 @@
+.gradle/
+build/
+app/build/
+local.properties
+# Built from ../ffi by build-rust.sh
+app/src/main/jniLibs/
+app/src/main/java/uniffi/

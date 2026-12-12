@@ -1,0 +1,17 @@
+[package]
+name = "blepeer"
+version = "0.1.0"
+edition = "2024"
+description = "Laptop-side BLE peer for Sakshi evaluation: runs the Rust core as initiator against the Android app over GATT."
+
+# Not part of the main workspace: it pulls in a BLE stack the core does not need.
+[workspace]
+
+[dependencies]
+sakshi = { path = "../.." }
+btleplug = "0.13"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+futures = "0.3"
+uuid = "1"
+rand = "0.8"
+hex = "0.4"

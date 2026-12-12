@@ -414,7 +414,11 @@ const ENTRY_ANCHOR_IN: u8 = 2;
 
 /// Serialise a device, secrets included. The caller encrypts the result.
 pub fn encode_state(s: &DeviceState) -> Vec<u8> {
-    let d = &s.device;
+    encode_device(&s.device, &s.attestations)
+}
+
+/// As `encode_state`, borrowing the parts.
+pub fn encode_device(d: &Device, attestations: &[Attestation]) -> Vec<u8> {
     let mut w = Writer::default();
     w.fixed(STATE_MAGIC);
     w.u8(FORMAT_VERSION);
@@ -435,7 +439,7 @@ pub fn encode_state(s: &DeviceState) -> Vec<u8> {
             }
         }
     }
-    put_attestations(&mut w, &s.attestations);
+    put_attestations(&mut w, attestations);
     w.0
 }
 

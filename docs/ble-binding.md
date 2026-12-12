@@ -1,0 +1,92 @@
+# Sakshi Bluetooth LE binding, version 1 (for wire version 2)
+
+Status: implemented by the Android app (`android/`) and the laptop peer
+(`eval/blepeer`). Experimental.
+
+This document says how the six messages of SPEC 5.5 travel over Bluetooth
+LE GATT. Bluetooth LE carries the bytes; it does **not** bound distance. A
+record made over this binding without UWB or Channel Sounding has
+`rtt_ns = UNRANGED` (SPEC 5.4). The GATT round-trip time the binding
+measures is a **proximity hint** shown in the app and logged for evaluation.
+It is never written into a signed record, because relays of encrypted BLE
+links have been shown with only milliseconds of added latency.
+
+## Roles
+
+| Sakshi role | BLE role | Does |
+| --- | --- | --- |
+| Initiator A | GATT client (central) | Scans, connects, writes |
+| Responder B | GATT server (peripheral) | Advertises, accepts, indicates |
+
+A responder runs at most one handshake at a time (SPEC 5.3) and refuses a
+second connection while one is active.
+
+## Identifiers
+
+| Item | UUID |
+| --- | --- |
+| Service | `7e3a0001-5a6b-4b53-8a4b-53414b534849` |
+| RX characteristic (client writes, with response) | `7e3a0002-5a6b-4b53-8a4b-53414b534849` |
+| TX characteristic (server indicates) | `7e3a0003-5a6b-4b53-8a4b-53414b534849` |
+
+## Advertising and privacy
+
+- Advertisement: flags and the 128-bit service UUID. Scan response: service
+  data for the service UUID holding an 8-byte random token.
+- The token is drawn fresh every epoch (60 s) and advertising is restarted
+  with it. The device name and TX power are **not** advertised.
+- The link-layer address must also change (SPEC 5.6). On Android the public
+  API (API 36) gives an app no control of the advertising address; the
+  system uses a resolvable private address and rotates it on its own
+  schedule. `eval/` measures that schedule; it is not one epoch.
+
+## Framing
+
+Each GATT value (a write to RX or an indication on TX) is one fragment:
+
+    header (1 byte) || payload
+
+`header` bit 7 is FIN (last fragment of a message); bits 0..6 are a
+fragment counter starting at 0 for each message. A receiver concatenates
+payloads until FIN and MUST reject a counter that is out of order. The
+sender chooses the payload size: at most ATT_MTU - 4 for indications; for
+writes the laptop peer uses 180 bytes and the Android server also accepts
+prepared (long) writes. A message is at most 4,096 bytes.
+
+A message whose first byte is the wire version (0x02) is a SPEC 5.5
+protocol message. A message whose first byte is 0xA0 is a binding control
+message:
+
+| Bytes | Meaning |
+| --- | --- |
+| `A0 01` + 8 bytes | PING: reply with PONG carrying the same 8 bytes |
+| `A0 02` + 8 bytes | PONG |
+| `A0 03` | PINGS_DONE: the responder finished its own round trips |
+| `A0 10` + UTF-8 | ABORT with a reason |
+| `A0 20` + opening | Optional: the sender's opening, sent only if its owner chose to be named |
+
+## Sequence
+
+    A: write   Hello_A
+    B: indicate Hello_B
+    A: write   Head_A
+    B: indicate Head_B
+    B: indicate PING  -> A: write PONG      (K times; B's own measurement)
+    B: indicate PINGS_DONE
+    A: write   PING   -> B: indicate PONG  (K times; A's own measurement)
+    A: write   Sign_A
+    B: indicate Sign_B                     (B has committed)
+    A commits; either side may disconnect.
+
+K defaults to 5. Each side keeps the minimum of its own K round trips as
+its hint. With UWB or Channel Sounding the ranging exchange happens at the
+same point, keyed by `H("sakshi/v2/ranging", channel_key)`, and its result
+becomes `rtt_ns` in the record.
+
+## What is counted as "bytes on the air" in the evaluation
+
+- Protocol bytes: the six SPEC 5.5 messages (452 classical, 7,916 hybrid).
+- GATT value bytes: protocol plus control messages plus 1 header byte per
+  fragment.
+- Not counted: ATT/L2CAP/link-layer headers, retransmissions, advertising.
+  Measuring those needs a radio sniffer, which was not used.
