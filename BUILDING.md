@@ -13,10 +13,18 @@ Ultra 7 258V) with a Samsung SM-S948B (Android 17, API 37) over USB.
   workarounds are installed outside the repo:
   1. `%USERPROFILE%\.cargo\config.toml`:
      `[target.x86_64-pc-windows-gnu] rustflags = ["--cfg", 'getrandom_backend="windows_legacy"']`
-  2. `%USERPROFILE%\.cargo\tools\bin\dlltool.exe`, a shim
-     (source in `%USERPROFILE%\.cargo\tools\dlltool-shim`) that forwards to
-     the Android NDK's `llvm-dlltool`. Put that folder first on PATH and set
-     `LLVM_DLLTOOL` to `...\ndk\27.1.12297006\toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-dlltool.exe`.
+  2. An assembler for the toolchain's own GNU `dlltool`:
+     `%USERPROFILE%\.cargo\tools\as-shim` builds `as.exe`, a shim that
+     forwards to the Android NDK's clang
+     (`--target=x86_64-w64-windows-gnu -c -x assembler`). It is copied next
+     to `dlltool.exe` in
+     `~/.rustup/toolchains/stable-x86_64-pc-windows-gnu/lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained/`
+     (dlltool only looks there; a toolchain update removes it), that folder
+     is put on PATH, and `SAKSHI_CLANG` points at
+     `...\ndk\27.1.12297006\toolchains\llvm\prebuilt\windows-x86_64\bin\clang.exe`.
+     An earlier shim that replaced dlltool with `llvm-dlltool` built
+     binaries but made `btleplug` crash (segfault) on its first WinRT call;
+     it is kept only as `dlltool-llvm-shim.exe` and is not used.
   On Linux or macOS neither is needed.
 - Android: SDK with platform 37.2 (AGP downloads it), NDK 27.1, JDK 25,
   `rustup target add aarch64-linux-android`, `cargo install cargo-ndk`.

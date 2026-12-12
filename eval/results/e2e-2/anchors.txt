@@ -1,0 +1,2 @@
+# anchor times looked up by eval/fetch_anchors.py; not taken from the proof
+beacon 336dfb0f407021566c167b29235e4b1bfb2c395be3ecc555c4a686ece19e8fe4 1797072951

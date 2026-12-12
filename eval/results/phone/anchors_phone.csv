@@ -1,3 +1,4 @@
 # device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU
 ts_utc_ms,kind,ok,latency_ms,detail
 1797071505931,drand_fetch,true,1389,round 34756046 age 3s
+1797074981835,ots_submit,true,4003,2 calendars

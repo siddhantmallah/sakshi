@@ -1,0 +1,150 @@
+attack-replay run 0: ok=false stage=head 1080 ms phone aborted: reason=BadChannel
+attack-replay run 1: ok=false stage=head 1164 ms phone aborted: reason=BadChannel
+attack-replay run 2: ok=false stage=head 1020 ms phone aborted: reason=BadChannel
+attack-replay run 3: ok=false stage=hello 294 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 4: ok=false stage=hello 420 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 5: ok=false stage=hello 300 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 6: ok=false stage=hello 361 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 7: ok=false stage=hello 364 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 8: ok=false stage=hello 316 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 9: ok=false stage=hello 400 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 10: ok=false stage=hello 307 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 11: ok=false stage=connect 0 ms connect: Not connected
+attack-replay run 12: ok=false stage=hello 1549 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 13: ok=false stage=hello 1587 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 14: ok=false stage=hello 287 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 15: ok=false stage=hello 323 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 16: ok=false stage=hello 392 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 17: ok=false stage=hello 438 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 18: ok=false stage=hello 237 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 19: ok=false stage=hello 248 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 20: ok=false stage=hello 277 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 21: ok=false stage=hello 311 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 22: ok=false stage=hello 826 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 23: ok=false stage=hello 304 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 24: ok=false stage=hello 241 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 25: ok=false stage=hello 662 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 26: ok=false stage=scan 0 ms no Sakshi advertisement heard in 8 s
+attack-replay run 27: ok=false stage=hello 1035 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 28: ok=false stage=hello 361 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-replay run 29: ok=false stage=hello 301 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 0: ok=false stage=connect 0 ms connect: Not connected
+attack-wrong-epoch run 1: ok=false stage=hello 372 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 2: ok=false stage=hello 237 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 3: ok=false stage=hello 447 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 4: ok=false stage=hello 307 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 5: ok=false stage=hello 269 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 6: ok=false stage=hello 347 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 7: ok=false stage=hello 497 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 8: ok=false stage=connect 0 ms subscribe: Windows UWP threw error on subscribe: GattCommunicationStatus(1)
+attack-wrong-epoch run 9: ok=false stage=hello 360 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 10: ok=false stage=hello 900 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 11: ok=false stage=hello 300 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 12: ok=false stage=scan 0 ms no Sakshi advertisement heard in 8 s
+attack-wrong-epoch run 13: ok=false stage=hello 539 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 14: ok=false stage=scan 0 ms no Sakshi advertisement heard in 8 s
+attack-wrong-epoch run 15: ok=false stage=hello 240 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 16: ok=false stage=hello 361 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 17: ok=false stage=hello 240 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 18: ok=false stage=hello 300 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 19: ok=false stage=hello 241 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 20: ok=false stage=hello 300 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 21: ok=false stage=hello 480 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 22: ok=false stage=hello 480 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 23: ok=false stage=hello 419 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 24: ok=false stage=hello 300 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 25: ok=false stage=hello 300 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 26: ok=false stage=hello 240 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 27: ok=false stage=hello 239 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 28: ok=false stage=hello 240 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-wrong-epoch run 29: ok=false stage=hello 343 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-tamper-head run 0: ok=false stage=head 660 ms phone aborted: reason=BadChannel
+attack-tamper-head run 1: ok=false stage=head 775 ms phone aborted: reason=BadChannel
+attack-tamper-head run 2: ok=false stage=head 780 ms phone aborted: reason=BadChannel
+attack-tamper-head run 3: ok=false stage=head 900 ms phone aborted: reason=BadChannel
+attack-tamper-head run 4: ok=false stage=head 720 ms phone aborted: reason=BadChannel
+attack-tamper-head run 5: ok=false stage=head 779 ms phone aborted: reason=BadChannel
+attack-tamper-head run 6: ok=false stage=head 721 ms phone aborted: reason=BadChannel
+attack-tamper-head run 7: ok=false stage=connect 0 ms connect: Not connected
+attack-tamper-head run 8: ok=false stage=head 720 ms phone aborted: reason=BadChannel
+attack-tamper-head run 9: ok=false stage=head 720 ms phone aborted: reason=BadChannel
+attack-tamper-head run 10: ok=false stage=head 720 ms phone aborted: reason=BadChannel
+attack-tamper-head run 11: ok=false stage=head 721 ms phone aborted: reason=BadChannel
+attack-tamper-head run 12: ok=false stage=head 722 ms phone aborted: reason=BadChannel
+attack-tamper-head run 13: ok=false stage=head 782 ms phone aborted: reason=BadChannel
+attack-tamper-head run 14: ok=false stage=head 780 ms phone aborted: reason=BadChannel
+attack-tamper-head run 15: ok=false stage=connect 0 ms connect: Not connected
+attack-tamper-head run 16: ok=false stage=head 780 ms phone aborted: reason=BadChannel
+attack-tamper-head run 17: ok=false stage=head 780 ms phone aborted: reason=BadChannel
+attack-tamper-head run 18: ok=false stage=head 780 ms phone aborted: reason=BadChannel
+attack-tamper-head run 19: ok=false stage=head 780 ms phone aborted: reason=BadChannel
+attack-tamper-head run 20: ok=false stage=head 840 ms phone aborted: reason=BadChannel
+attack-tamper-head run 21: ok=false stage=head 1620 ms phone aborted: reason=BadChannel
+attack-tamper-head run 22: ok=false stage=connect 0 ms connect: Not connected
+attack-tamper-head run 23: ok=false stage=connect 0 ms discover: Not connected
+attack-tamper-head run 24: ok=false stage=connect 0 ms discover: Not connected
+attack-tamper-head run 25: ok=false stage=connect 0 ms discover: Not connected
+attack-tamper-head run 26: ok=false stage=connect 0 ms discover: Not connected
+attack-tamper-head run 27: ok=false stage=connect 0 ms discover: Not connected
+attack-tamper-head run 28: ok=false stage=connect 0 ms discover: Not connected
+attack-tamper-head run 29: ok=false stage=connect 0 ms discover: Not connected
+attack-relay-delay-50 run 0: ok=true stage=done 3727 ms 
+attack-relay-delay-50 run 1: ok=true stage=done 5214 ms 
+attack-relay-delay-50 run 2: ok=true stage=done 4327 ms 
+attack-relay-delay-50 run 3: ok=true stage=done 4257 ms 
+attack-relay-delay-50 run 4: ok=false stage=connect 0 ms connect: Not connected
+attack-relay-delay-50 run 5: ok=true stage=done 3360 ms 
+attack-relay-delay-50 run 6: ok=true stage=done 4563 ms 
+attack-relay-delay-50 run 7: ok=true stage=done 4799 ms 
+attack-relay-delay-50 run 8: ok=false stage=sign 4930 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-50 run 9: ok=false stage=connect 0 ms connect: Not connected
+attack-relay-delay-50 run 10: ok=true stage=done 4380 ms 
+attack-relay-delay-50 run 11: ok=true stage=done 5880 ms 
+attack-relay-delay-50 run 12: ok=true stage=done 5881 ms 
+attack-relay-delay-50 run 13: ok=true stage=done 4920 ms 
+attack-relay-delay-50 run 14: ok=true stage=done 5040 ms 
+attack-relay-delay-50 run 15: ok=true stage=done 4924 ms 
+attack-relay-delay-50 run 16: ok=false stage=connect 0 ms connect: Not connected
+attack-relay-delay-50 run 17: ok=true stage=done 3689 ms 
+attack-relay-delay-50 run 18: ok=true stage=done 2899 ms 
+attack-relay-delay-50 run 19: ok=true stage=done 4637 ms 
+attack-relay-delay-50 run 20: ok=true stage=done 2945 ms 
+attack-relay-delay-50 run 21: ok=true stage=done 5084 ms 
+attack-relay-delay-50 run 22: ok=false stage=sign 5828 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-50 run 23: ok=true stage=done 5094 ms 
+attack-relay-delay-50 run 24: ok=true stage=done 4764 ms 
+attack-relay-delay-50 run 25: ok=false stage=connect 0 ms connect: Not connected
+attack-relay-delay-50 run 26: ok=true stage=done 7697 ms 
+attack-relay-delay-50 run 27: ok=true stage=done 3229 ms 
+attack-relay-delay-50 run 28: ok=true stage=done 6409 ms 
+attack-relay-delay-50 run 29: ok=true stage=done 3045 ms 
+attack-relay-delay-500 run 0: ok=true stage=done 9963 ms 
+attack-relay-delay-500 run 1: ok=true stage=done 9702 ms 
+attack-relay-delay-500 run 2: ok=false stage=sign 9182 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-500 run 3: ok=false stage=connect 0 ms connect: Not connected
+attack-relay-delay-500 run 4: ok=true stage=done 8767 ms 
+attack-relay-delay-500 run 5: ok=true stage=done 8821 ms 
+attack-relay-delay-500 run 6: ok=false stage=sign 10081 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-500 run 7: ok=false stage=connect 0 ms connect: Not connected
+attack-relay-delay-500 run 8: ok=true stage=done 8761 ms 
+attack-relay-delay-500 run 9: ok=true stage=done 10101 ms 
+attack-relay-delay-500 run 10: ok=false stage=sign 9004 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-500 run 11: ok=true stage=done 8823 ms 
+attack-relay-delay-500 run 12: ok=true stage=done 9117 ms 
+attack-relay-delay-500 run 13: ok=true stage=done 10331 ms 
+attack-relay-delay-500 run 14: ok=true stage=done 10263 ms 
+attack-relay-delay-500 run 15: ok=true stage=done 9182 ms 
+attack-relay-delay-500 run 16: ok=true stage=done 10729 ms 
+attack-relay-delay-500 run 17: ok=true stage=done 11223 ms 
+attack-relay-delay-500 run 18: ok=true stage=done 10845 ms 
+attack-relay-delay-500 run 19: ok=true stage=done 11585 ms 
+attack-relay-delay-500 run 20: ok=true stage=done 9552 ms 
+attack-relay-delay-500 run 21: ok=true stage=done 10100 ms 
+attack-relay-delay-500 run 22: ok=true stage=done 8992 ms 
+attack-relay-delay-500 run 23: ok=false stage=sign 10760 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-500 run 24: ok=true stage=done 8857 ms 
+attack-relay-delay-500 run 25: ok=true stage=done 10140 ms 
+attack-relay-delay-500 run 26: ok=false stage=sign 10080 ms phone aborted: reason=Encounter(WrongEpoch)
+attack-relay-delay-500 run 27: ok=true stage=done 8761 ms 
+attack-relay-delay-500 run 28: ok=true stage=done 10140 ms 
+attack-relay-delay-500 run 29: ok=true stage=done 10202 ms 

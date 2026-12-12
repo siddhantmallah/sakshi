@@ -102,6 +102,89 @@
 | proof_decode_verify | classical | 500 | 0.141 | 0.142 | 0.150 | 0.153 |
 | proof_decode_verify | hybrid | 100 | 0.406 | 0.418 | 0.546 | 0.623 |
 
+### BLE handshakes, laptop initiator: `ble-runs.csv`
+
+
+| Condition | Attack | Mode | n | success | success once connected | median handshake ms | p95 ms | median connect ms | protocol bytes (sent+recv) | GATT bytes | median RTT hint ms | failures (stage: count) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| smoke | None | classical | 12 | 4/12 | 4/11 | 13158 | 14050 | 8987 | 1764 | 2072 | 137.9 | hello: 7, connect: 1 |
+| smoke2 | None | classical | 3 | 3/3 | 3/3 | 1862 | 1863 | 4772 | 452 | 686 | 121.9 | none |
+| desk-classical-k5 | None | classical | 30 | 24/30 | 24/24 | 1863 | 5277 | 4350 | 452 | 686 | 120.1 | connect: 6 |
+| desk-classical-k0 | None | classical | 30 | 24/30 | 24/24 | 1261 | 1322 | 4224 | 452 | 576 | – | connect: 6 |
+| smoke3 | None | classical | 3 | 2/3 | 2/2 | 1531 | 1613 | 3962 | 452 | 576 | – | connect: 1 |
+| lt1m-los-classical-k5-v2 | None | classical | 30 | 27/30 | 27/27 | 2102 | 2714 | 6166 | 452 | 686 | 120.7 | scan: 2, connect: 1 |
+| lt1m-los-classical-k0-v2 | None | classical | 30 | 27/30 | 27/28 | 1262 | 1426 | 5712 | 452 | 576 | – | connect: 2, sign: 1 |
+| lt1m-los-hybrid-k5 | None | hybrid | 30 | 26/30 | 26/26 | 3575 | 4364 | 5685 | 7916 | 8162 | 120.0 | connect: 4 |
+| attack-replay | Replay | classical | 30 | 0/30 | 0/28 | – | – | 14349 | – | – | – | head: 3, hello: 25, connect: 1, scan: 1 |
+| attack-wrong-epoch | WrongEpoch | classical | 30 | 0/30 | 0/26 | – | – | 7937 | – | – | – | connect: 2, hello: 26, scan: 2 |
+| attack-tamper-head | TamperHead | classical | 30 | 0/30 | 0/20 | – | – | 5712 | – | – | – | head: 20, connect: 10 |
+| attack-relay-delay-50 | RelayDelay | classical | 30 | 24/30 | 24/26 | 4701 | 6330 | 6246 | 1764 | 2000 | 212.4 | connect: 4, sign: 2 |
+| attack-relay-delay-500 | RelayDelay | classical | 30 | 23/30 | 23/28 | 9963 | 11185 | 6490 | 1764 | 2000 | 600.4 | sign: 5, connect: 2 |
+
+Failure reasons:
+
+- attack-relay-delay-50 / RelayDelay: 4 x `connect: Not connected`
+- attack-relay-delay-50 / RelayDelay: 2 x `phone aborted: reason=Encounter(WrongEpoch)`
+- attack-relay-delay-500 / RelayDelay: 2 x `connect: Not connected`
+- attack-relay-delay-500 / RelayDelay: 5 x `phone aborted: reason=Encounter(WrongEpoch)`
+- attack-replay / Replay: 1 x `connect: Not connected`
+- attack-replay / Replay: 1 x `no Sakshi advertisement heard in 8 s`
+- attack-replay / Replay: 3 x `phone aborted: reason=BadChannel`
+- attack-replay / Replay: 25 x `phone aborted: reason=Encounter(WrongEpoch)`
+- attack-tamper-head / TamperHead: 3 x `connect: Not connected`
+- attack-tamper-head / TamperHead: 7 x `discover: Not connected`
+- attack-tamper-head / TamperHead: 20 x `phone aborted: reason=BadChannel`
+- attack-wrong-epoch / WrongEpoch: 1 x `connect: Not connected`
+- attack-wrong-epoch / WrongEpoch: 2 x `no Sakshi advertisement heard in 8 s`
+- attack-wrong-epoch / WrongEpoch: 26 x `phone aborted: reason=Encounter(WrongEpoch)`
+- attack-wrong-epoch / WrongEpoch: 1 x `subscribe: Windows UWP threw error on subscribe: GattCommunicationStatus(1)`
+- desk-classical-k0 / None: 6 x `connect: Not connected`
+- desk-classical-k5 / None: 6 x `connect: Not connected`
+- lt1m-los-classical-k0-v2 / None: 2 x `connect: Not connected`
+- lt1m-los-classical-k0-v2 / None: 1 x `phone aborted: reason=Encounter(WrongEpoch)`
+- lt1m-los-classical-k5-v2 / None: 1 x `connect: Not connected`
+- lt1m-los-classical-k5-v2 / None: 2 x `no Sakshi advertisement heard in 8 s`
+- lt1m-los-hybrid-k5 / None: 4 x `connect: Not connected`
+- smoke / None: 1 x `connect: Not connected`
+- smoke / None: 7 x `write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not val`
+- smoke3 / None: 1 x `connect: Not connected`
+
+### GATT round-trip time (proximity hint): `ble-rtt.csv`
+
+| Condition | Added delay ms | n | min ms | median ms | p95 ms | max ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| smoke | 0 | 20 | 114.4 | 132.1 | 313.5 | 327.5 |
+| smoke2 | 0 | 15 | 117.7 | 121.6 | 179.5 | 180.1 |
+| desk-classical-k5 | 0 | 120 | 107.8 | 120.1 | 360.2 | 539.5 |
+| lt1m-los-classical-k5-v2 | 0 | 135 | 104.3 | 120.8 | 239.9 | 419.8 |
+| lt1m-los-hybrid-k5 | 0 | 130 | 116.7 | 120.1 | 180.0 | 422.3 |
+| attack-relay-delay-50 | 50 | 130 | 119.0 | 209.4 | 461.4 | 1228.4 |
+| attack-relay-delay-500 | 500 | 140 | 576.6 | 600.8 | 819.8 | 1285.1 |
+
+### Phone-side handshake log: `phone\handshakes_phone.csv`
+
+> device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU  
+
+- rows: 239, successful: 159
+- phone-measured handshake (Hello received to Sign_B confirmed): median 1799 ms, p95 5254 ms, n=159
+- negotiated ATT MTU values seen: 110, 23, 515, 517
+
+### Battery: `phone\battery_phone.csv`
+
+> device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU  
+
+| Run | Mode | minutes | unplugged throughout | charge used mAh | mAh per hour | level % start→end |
+| --- | --- | --- | --- | --- | --- | --- |
+| ble | responder | 60 | False | -490.0 | -490.0 | 90→100 |
+
+### Advertising address and token rotation: `adverts.csv`
+
+- observed for 26.7 min, 3964 advertisement reports
+- distinct addresses: 28; distinct tokens: 28; tokens seen under more than one address: 0; addresses carrying more than one token: 0
+- full one-minute windows: 26; windows by number of addresses with >= 10 reports: {1: 25, 2: 1}
+- share of a window's reports from its dominant address: min 0.934, median 0.983
+- a new address was first heard 0.2 to 4.9 s after a minute boundary (median 1.1 s, n=27)
+
 ### Real anchors end to end (`anchors_e2e.csv`)
 
 > cpu=Intel64 Family 6 Model 189 Stepping 1, GenuineIntel os=Windows-10-10.0.26300-SP0 script=eval/anchor_e2e.py  
@@ -120,3 +203,35 @@
 | eval/results/e2e-1 | finish | bitcoin_block_time | pending |
 | eval/results/e2e-1 | finish | verify_exit | 1 |
 | eval/results/e2e-1 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-1 | finish | verify_exit | 0 |
+| eval/results/e2e-1 | finish | bitcoin_block_time | 1797059128 |
+| eval/results/e2e-1 | finish | submit_to_block_time_s | 569 |
+| eval/results/e2e-1 | finish | bracket_width_s | 577 |
+| eval/results/e2e-2 | start | drand_round | 34756529 |
+| eval/results/e2e-2 | start | drand_fetch_ms | 1052 |
+| eval/results/e2e-2 | start | drand_age_at_fetch_s | 3.9 |
+| eval/results/e2e-2 | start | ots_submit_ms | 2857 |
+| eval/results/e2e-2 | start | ots_calendars_ok | 2 |
+| eval/results/e2e-2 | start | ots_receipt_bytes | 172/205 |
+| eval/results/e2e-2 | start | ots_errors | none |
+| eval/results/e2e-2 | start | proof_bytes | 2203 |
+| eval/results/e2e-3 | start | drand_round | 34756541 |
+| eval/results/e2e-3 | start | drand_fetch_ms | 1043 |
+| eval/results/e2e-3 | start | drand_age_at_fetch_s | 2.4 |
+| eval/results/e2e-3 | start | ots_submit_ms | 2423 |
+| eval/results/e2e-3 | start | ots_calendars_ok | 2 |
+| eval/results/e2e-3 | start | ots_receipt_bytes | 207/205 |
+| eval/results/e2e-3 | start | ots_errors | none |
+| eval/results/e2e-3 | start | proof_bytes | 2273 |
+| eval/results/e2e-2 | finish | verify_exit | 1 |
+| eval/results/e2e-2 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-3 | finish | verify_exit | 1 |
+| eval/results/e2e-3 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-2 | finish | verify_exit | 1 |
+| eval/results/e2e-2 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-3 | finish | verify_exit | 1 |
+| eval/results/e2e-3 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-2 | finish | verify_exit | 1 |
+| eval/results/e2e-2 | finish | bitcoin_block_time | pending |
+| eval/results/e2e-3 | finish | verify_exit | 1 |
+| eval/results/e2e-3 | finish | bitcoin_block_time | pending |

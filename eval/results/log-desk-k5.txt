@@ -1,0 +1,30 @@
+desk-classical-k5 run 0: ok=true stage=done 1801 ms 
+desk-classical-k5 run 1: ok=true stage=done 1801 ms 
+desk-classical-k5 run 2: ok=false stage=connect 0 ms connect: Not connected
+desk-classical-k5 run 3: ok=true stage=done 1980 ms 
+desk-classical-k5 run 4: ok=true stage=done 1802 ms 
+desk-classical-k5 run 5: ok=true stage=done 1921 ms 
+desk-classical-k5 run 6: ok=false stage=connect 0 ms connect: Not connected
+desk-classical-k5 run 7: ok=true stage=done 1861 ms 
+desk-classical-k5 run 8: ok=true stage=done 1921 ms 
+desk-classical-k5 run 9: ok=false stage=connect 0 ms connect: Not connected
+desk-classical-k5 run 10: ok=true stage=done 1861 ms 
+desk-classical-k5 run 11: ok=true stage=done 2039 ms 
+desk-classical-k5 run 12: ok=true stage=done 1865 ms 
+desk-classical-k5 run 13: ok=false stage=connect 0 ms connect: Not connected
+desk-classical-k5 run 14: ok=true stage=done 1862 ms 
+desk-classical-k5 run 15: ok=true stage=done 1922 ms 
+desk-classical-k5 run 16: ok=false stage=connect 0 ms connect: Not connected
+desk-classical-k5 run 17: ok=true stage=done 1861 ms 
+desk-classical-k5 run 18: ok=true stage=done 1861 ms 
+desk-classical-k5 run 19: ok=false stage=connect 0 ms connect: Not connected
+desk-classical-k5 run 20: ok=true stage=done 1801 ms 
+desk-classical-k5 run 21: ok=true stage=done 1920 ms 
+desk-classical-k5 run 22: ok=true stage=done 1800 ms 
+desk-classical-k5 run 23: ok=true stage=done 1806 ms 
+desk-classical-k5 run 24: ok=true stage=done 1861 ms 
+desk-classical-k5 run 25: ok=true stage=done 1985 ms 
+desk-classical-k5 run 26: ok=true stage=done 1868 ms 
+desk-classical-k5 run 27: ok=true stage=done 5520 ms 
+desk-classical-k5 run 28: ok=true stage=done 5582 ms 
+desk-classical-k5 run 29: ok=true stage=done 3901 ms 

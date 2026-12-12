@@ -180,29 +180,28 @@ async fn adapter() -> Res<Adapter> {
     m.adapters().await.map_err(|e| e.to_string())?.into_iter().next().ok_or("no Bluetooth adapter".into())
 }
 
-/// Find the strongest Sakshi advertiser.
+/// Find the Sakshi advertiser heard most recently in THIS scan. The phone
+/// moves to a new address every epoch; btleplug keeps old peripherals (and
+/// their last RSSI) around, so choosing among all known peripherals picked
+/// retired addresses and failed to connect (6 of 30 runs per condition on
+/// 2026-12-12, labels desk-classical-k5/k0).
 async fn find_phone(c: &Adapter, secs: u64) -> Res<(Peripheral, String, i16)> {
+    let mut ev = c.events().await.map_err(|e| e.to_string())?;
     c.start_scan(ScanFilter { services: vec![SERVICE] }).await.map_err(|e| e.to_string())?;
     let deadline = Instant::now() + Duration::from_secs(secs);
-    let mut best: Option<(Peripheral, String, i16)> = None;
-    while Instant::now() < deadline {
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        for p in c.peripherals().await.map_err(|e| e.to_string())? {
-            let Ok(Some(props)) = p.properties().await else { continue };
-            if !props.services.contains(&SERVICE) && !props.service_data.contains_key(&SERVICE) {
-                continue;
-            }
-            let rssi = props.rssi.unwrap_or(-127);
-            if best.as_ref().is_none_or(|b| rssi > b.2) {
-                best = Some((p, props.address.to_string(), rssi));
-            }
-        }
-        if best.is_some() && Instant::now() + Duration::from_secs(secs / 2) > deadline {
-            break;
-        }
+    let mut last: Option<(Peripheral, String, i16)> = None;
+    while let Ok(Some(e)) = tokio::time::timeout(deadline.saturating_duration_since(Instant::now()), ev.next()).await {
+        let id = match &e {
+            CentralEvent::ServiceDataAdvertisement { id, service_data } if service_data.contains_key(&SERVICE) => id.clone(),
+            _ => continue,
+        };
+        let Ok(p) = c.peripheral(&id).await else { continue };
+        let Ok(Some(props)) = p.properties().await else { continue };
+        last = Some((p, props.address.to_string(), props.rssi.unwrap_or(-127)));
+        break;
     }
     c.stop_scan().await.ok();
-    best.ok_or_else(|| format!("no Sakshi device found in {secs} s"))
+    last.ok_or_else(|| format!("no Sakshi advertisement heard in {secs} s"))
 }
 
 async fn open_link(p: Peripheral, delay: Duration, mtu: u16) -> Res<Link> {
@@ -325,7 +324,13 @@ async fn cmd_scan(args: &[String]) -> Res<()> {
     c.start_scan(ScanFilter { services: vec![SERVICE] }).await.map_err(|e| e.to_string())?;
     let end = Instant::now() + Duration::from_secs(secs);
     let mut rows = 0;
-    while let Ok(Some(e)) = tokio::time::timeout(end.saturating_duration_since(Instant::now()), ev.next()).await {
+    // Check the deadline explicitly: with a steady stream of events a zero
+    // timeout still yields the next ready event, so it never expires.
+    while Instant::now() < end {
+        let Ok(Some(e)) = tokio::time::timeout(end.saturating_duration_since(Instant::now()), ev.next()).await
+        else {
+            break;
+        };
         let id = match &e {
             CentralEvent::DeviceDiscovered(id)
             | CentralEvent::DeviceUpdated(id)

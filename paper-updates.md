@@ -2,379 +2,497 @@
 
 Replacement text for Sakshi-paper-IEEE.tex. Every number here comes from a
 file in `eval/results/` (or from a test that asserts it), produced by the
-named script on the named device. Where something could not be measured, the
-text says "not measured" and why. Nothing is estimated unless it is labelled
-"computed".
+named script on the named device. Where something could not be measured,
+the text says "not measured" and why. Nothing is estimated unless it is
+labelled "computed". `python eval/analyze.py` regenerates every table from
+the raw CSVs; the conditions behind each label are in
+`eval/results/conditions.md`.
 
 ## 0. Provenance
 
-| Quantity | Value | Source file | Produced by | Device, date |
-| --- | --- | --- | --- | --- |
-| Tests | 45 pass (42 core, 3 FFI) | – | `cargo test --workspace --release` | laptop, 2026-12-12 |
-| Clippy | no warnings with `-D warnings` | – | `cargo clippy --workspace --all-targets -- -D warnings` | laptop, 2026-12-12 |
-| Record, proof and gathering sizes | 368 / 865 / 64,833 / 2,787 B; hybrid 7,832 / 23,257 B | `eval/results/demo-2026-12-12T*.txt` | `cargo run --release` | deterministic |
-| Bytes on the air per handshake (protocol) | 452 / 7,916 B | `tests/postquantum.rs` asserts 7,916; constants in `src/session.rs` | `cargo test` | deterministic |
-| Proof file sizes (no hints) | 895 / 23,287 B | stderr of `sakshi bench` | `eval/run_bench.sh host` | deterministic |
-| Proof file with real anchor hints | 2,343 B | `eval/results/e2e-1/proof.bin` | `eval/anchor_e2e.py start` | laptop, 2026-12-12 |
-| Crypto timings, laptop, 3 runs | see Table B | `eval/results/bench-host-laptop-2026-12-12T0657*Z.csv`, `...T0658*Z.csv` | `eval/run_bench.sh host` | Intel Core Ultra 7 258V, Windows 11, AC power |
-| drand fetch, OpenTimestamps submit | 1,732 ms, 2,415 ms (n = 1 each) | `eval/results/anchors_e2e.csv` | `eval/anchor_e2e.py start` | laptop, home connection, 2026-12-12 |
-| OpenTimestamps receipts | 242 and 205 B | same | same | same |
-| Phone radio features | BLE, BLE Channel Sounding, UWB reported | `adb shell pm list features` | – | Samsung SM-S948B, Android 17 (API 37), build CP4A.261205.008 |
+| Quantity | Source file | Produced by | Device |
+| --- | --- | --- | --- |
+| Tests (45) and clippy | – | `cargo test --workspace --release`, `cargo clippy --workspace --all-targets -- -D warnings` | laptop |
+| Record and proof sizes | `eval/results/demo-*.txt` | `cargo run --release` | deterministic |
+| Protocol bytes per handshake (452 / 7,916) | `tests/postquantum.rs` and `ble-runs.csv` | `cargo test`; `eval/run_ble.sh` | measured over the air too |
+| Crypto timings, laptop, 3 runs | `bench-host-laptop-*.csv` | `eval/run_bench.sh host` | Intel Core Ultra 7 258V, Windows 11, AC power |
+| Crypto timings, phone, 3 runs | `bench-phone-SM-S948B-*.csv` | `eval/run_bench.sh phone` | Samsung SM-S948B (Snapdragon SM8850), Android 17, build CP4A.261205.008, on USB power |
+| BLE handshakes, RTT hints, attacks | `ble-runs.csv`, `ble-rtt.csv` | `eval/run_ble.sh`, `eval/run_attacks.sh` (laptop `blepeer` ↔ phone app) | laptop + phone, under 1 m, line of sight |
+| Phone side of the same handshakes | `phone/handshakes_phone.csv` | the app's EvalService | phone |
+| Phone anchors | `phone/anchors_phone.csv` | the app | phone, home Wi-Fi |
+| Real anchors end to end | `anchors_e2e.csv`, `e2e-*/` | `eval/anchor_e2e.py start/finish` | laptop, home connection |
+| Advertising address rotation | `adverts.csv` | `eval/run_adverts.sh 30` | laptop scanning the phone |
+| Phone capabilities | screenshot of the Meet screen; `adb shell pm list features` | the app's `RangingSupport` | phone |
 
-Everything that needs the phone on the radio (handshake latency over
-Bluetooth, failure rate against distance and walls, RTT distribution,
-battery, address rotation, attacks over the air, timings on the phone's
-CPU) is **not measured**: the phone disconnected from the laptop after the
-first app build and did not return during the session. The scripts are
-written and committed (`eval/run_ble.sh`, `run_attacks.sh`,
-`run_battery.sh`, `run_adverts.sh`, `run_bench.sh phone`); see section 7.
+All measurements were taken on 12 December 2026 with one phone and one
+laptop. The phone stayed on a USB cable during all radio runs.
 
 ---
 
 ## 1. Section 10, "Prototype and evaluation" (replace the section)
 
 The reference implementation is a Rust workspace of two crates. `sakshi` is
-the protocol core: identities, the handshake state machines, chains,
-anchors, proofs, verification and a canonical binary encoding of proofs and
-device state. `sakshi-ffi` exposes a small API to Kotlin through UniFFI. It
-contains no protocol logic: the Android app moves bytes over Bluetooth and
-stores state, and every cryptographic decision is made by the core. The
-open verifier is a command-line tool: `sakshi verify proof.bin --anchors
-anchors.txt` prints the prover, the witnesses, the epoch, both anchors and
-PASS or FAIL. It never takes a time from the proof file. Anchor times come
-from the verifier's own lookups (`eval/fetch_anchors.py` queries drand and
-OpenTimestamps and checks Bitcoin block headers).
+the protocol core: identities, handshake state machines, chains, anchors,
+proofs, verification, and a canonical binary encoding of proofs and device
+state. `sakshi-ffi` exposes a small API to Kotlin through UniFFI and
+contains no protocol logic. The open verifier is a command-line tool:
+`sakshi verify proof.bin --anchors anchors.txt` prints the prover, the
+witnesses, the epoch, both anchors and PASS or FAIL. It never takes a time
+from the proof file: anchor times come from the verifier's own lookups
+(`eval/fetch_anchors.py` queries drand, upgrades OpenTimestamps receipts and
+checks Bitcoin block headers).
 
 All 45 tests pass: 14 attacks on the core, 5 on radio independence, 6 on
 the post-quantum mode, 10 on handshake privacy and key binding, 6 on the
-proof and state encoding, 1 unit test in the core and 3 on the FFI. The
-encoding tests flip every byte of a proof file in turn and check that each
-flip is rejected at decoding or at verification, and that every truncation
-is rejected.
+proof and state encoding, 1 unit test and 3 on the FFI. The encoding tests
+flip every byte of a proof file in turn and check that each flip is rejected
+at decoding or at verification, and that every truncation is rejected.
 
 **Wire version 2.** The X25519 keys are now inside the signed transcript as
 `xbind = H(xpk_A, xpk_B)` (section 8.3). The record grows by 32 bytes; the
 messages on the air do not change.
 
-**Table A. Sizes** (deterministic; `cargo run --release`, `sakshi bench`)
+**Table A. Sizes** (deterministic; `cargo run --release`, `sakshi bench`,
+`eval/anchor_e2e.py`)
 
 | Quantity | Classical | Hybrid |
 | --- | --- | --- |
 | Encounter record | 368 bytes | 7,832 bytes |
-| Bytes on the air per handshake (six protocol messages) | 452 | 7,916 |
+| Protocol bytes per handshake (six messages), also measured over the air | 452 | 7,916 |
 | One-witness evidence, nothing else between the anchors | 865 bytes | 23,257 bytes |
-| Same, as a proof file (header, flags, counts) | 895 bytes | 23,287 bytes |
-| Proof file with real drand and OpenTimestamps lookup hints | 2,343 bytes | not measured |
+| Same, as a proof file | 895 bytes | 23,287 bytes |
+| Proof file with real drand and OpenTimestamps lookup hints (3 runs) | 2,203 to 2,343 bytes | not measured |
 | Evidence with 1,999 other entries between the anchors | 64,833 bytes | – |
 | Gathering proof, 4 members, 3 encounters | 2,787 bytes | – |
 
-**Table B. Timing of the cryptographic core on a laptop.** Release build,
-Intel Core Ultra 7 258V, Windows 11, on AC power, 12 December 2026, three
-runs of `eval/run_bench.sh host`. The handshake is the six-message session
-run in memory (X25519, ChaCha20-Poly1305, two signatures made and four
-verified, both sides). Values are the range of the per-run medians and of
-the per-run 99th percentiles. Classical n = 500 and hybrid n = 100 per run.
+**Table B. Timing of the cryptographic core.** Release builds, three runs on
+each device, n = 500 (classical) and n = 100 (hybrid) per run. The table
+gives the range of the per-run medians and 99th percentiles. The handshake
+is the six-message session run in memory (X25519, ChaCha20-Poly1305, two
+signatures made and four verified). On the phone the benchmark runs as the
+adb shell user, not inside the app process.
 
-| Operation | Classical median | Classical p99 | Hybrid median | Hybrid p99 |
+| Operation | Laptop, classical | Laptop, hybrid | Phone, classical | Phone, hybrid |
 | --- | --- | --- | --- | --- |
-| Handshake, both sides | 0.337 to 0.366 ms | 0.485 to 0.873 ms | 1.198 to 1.238 ms | 1.796 to 2.062 ms |
-| Handshake, one side | 0.168 to 0.183 ms | 0.243 to 0.444 ms | 0.560 to 0.598 ms | 1.063 to 1.360 ms |
-| Build and encode a one-witness proof | 0.084 to 0.089 ms | 0.104 to 0.118 ms | 0.673 to 1.840 ms | 0.949 to 2.057 ms |
-| Decode and verify a one-witness proof | 0.177 to 0.188 ms | 0.218 to 0.255 ms | 0.511 to 0.564 ms | 0.574 to 0.780 ms |
+| Handshake, both sides, median | 0.337 to 0.366 ms | 1.198 to 1.238 ms | 0.234 to 0.265 ms | 0.920 to 0.987 ms |
+| Handshake, both sides, p99 | 0.485 to 0.873 ms | 1.796 to 2.062 ms | 0.701 to 0.833 ms | 1.406 to 1.560 ms |
+| Build and encode a one-witness proof, median | 0.084 to 0.089 ms | 0.673 to 1.840 ms | 0.063 to 0.066 ms | 0.831 to 1.387 ms |
+| Decode and verify a one-witness proof, median | 0.177 to 0.188 ms | 0.511 to 0.564 ms | 0.141 to 0.148 ms | 0.405 to 0.426 ms |
+| Decode and verify, p99 | 0.218 to 0.255 ms | 0.574 to 0.780 ms | 0.150 to 0.156 ms | 0.417 to 0.546 ms |
 
-The same timings on the phone's CPU were not measured (section 7). An
-earlier, unrecorded run on the same laptop gave a classical median about
-twice as high. Its raw file was overwritten, so it is not reported, but it
-agrees with the first draft's note that timings vary by about a factor of
-two between runs.
+Laptop: Intel Core Ultra 7 258V, Windows 11, AC power. Phone: Samsung
+SM-S948B (Snapdragon SM8850), Android 17, on USB power, battery 87 % and
+35 °C. An earlier, unrecorded laptop run gave a classical median about twice
+as high; its raw file was overwritten, so it is not reported.
 
-Cryptographic cost remains small next to a Bluetooth exchange. Proof size
-still grows by 32 bytes per chain entry between the anchors.
+### 10.x Over-the-air evaluation (new subsection)
+
+**Set-up.** One phone (the app as responder) and one laptop (`eval/blepeer`,
+which runs the unmodified Rust core as initiator through the Windows
+Bluetooth stack) were placed under 1 m apart with line of sight. The
+distance was reported by the operator, not measured with a tape. A run
+starts with a scan, connects, runs the six protocol messages (plus K GATT
+round trips per side as the proximity hint), and disconnects. Thirty runs
+per condition. Records are signed UNRANGED (Bluetooth only).
+
+**Table C. Handshakes over Bluetooth LE** (`ble-runs.csv`; the handshake
+time runs from the first write to the commit on the laptop)
+
+| Condition | Runs | Connected | Handshake succeeded once connected | Median handshake | p95 | Median connection set-up | Protocol bytes | GATT bytes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Classical, no hint round trips (K = 0) | 30 | 28 | 27 | 1,262 ms | 1,426 ms | 5,712 ms | 452 | 576 |
+| Classical, K = 5 | 30 | 27 | 27 | 2,102 ms | 2,714 ms | 6,166 ms | 452 | 686 |
+| Hybrid, K = 5 | 30 | 26 | 26 | 3,575 ms | 4,364 ms | 5,685 ms | 7,916 | 8,162 |
+
+The one failure after connecting (classical, K = 0) was the phone refusing
+to sign because the 60-second epoch changed during the handshake
+(`WrongEpoch`). All other failures occurred before any Sakshi message: the
+laptop heard no advertisement within 8 s (2 runs) or Windows did not
+complete the connection (7 runs). Connection set-up by Windows, not the
+protocol, dominates the time to an encounter. An earlier pair of
+conditions (`desk-classical-k5/-k0`) had 6 connect failures each, all
+caused by a harness fault (connecting to an address the phone had already
+retired); they are kept in the raw data and documented in
+`eval/results/conditions.md`.
+
+Classical messages need one GATT value each (with K = 5: 14 writes and 14
+indications per handshake, control messages included). Hybrid messages are fragmented
+(20 writes and 20 indications). The handshake time is dominated by GATT
+round trips at the connection interval Windows chose (60 ms in the phone's
+log), not by cryptography, which costs under 1 ms (Table B).
+
+**Table D. GATT round trip used as the proximity hint** (`ble-rtt.csv`;
+laptop-measured write-to-indication round trip)
+
+| Condition | n | min | median | p95 | max |
+| --- | --- | --- | --- | --- | --- |
+| Classical, K = 5 | 135 | 104.3 ms | 120.8 ms | 239.9 ms | 419.8 ms |
+| Hybrid, K = 5 | 130 | 116.7 ms | 120.1 ms | 180.0 ms | 422.3 ms |
+| Relay with 50 ms added | 130 | 119.0 ms | 209.4 ms | 461.4 ms | 1,228.4 ms |
+| Relay with 500 ms added | 140 | 576.6 ms | 600.8 ms | 819.8 ms | 1,285.1 ms |
+
+A Bluetooth round trip of 100 to 400 ms corresponds to nothing physical:
+light covers 30,000 km in 100 ms. It is a connection-interval artefact, and
+it confirms that the GATT round trip cannot serve as a distance bound.
+
+**Table E. Attacks over the air** (`run_attacks.sh`; 30 runs each)
+
+| Attack | Reached the phone | Rejected | Phone's reason |
+| --- | --- | --- | --- |
+| Replay of an earlier Hello_A and Head_A | 28 | 28 | `WrongEpoch` at Hello (25, replayed from an earlier minute), `BadChannel` at the head (3, same minute, new channel key) |
+| Hello with an epoch two minutes old | 26 | 26 | `WrongEpoch` at Hello |
+| One bit flipped in the sealed Head_A | 20 | 20 | `BadChannel` (AEAD failure) |
+| Relay simulated by delaying every laptop write 50 ms | 26 | 2 | the 2 were `WrongEpoch` at signing; 24 records were made |
+| Same, 500 ms | 28 | 5 | the 5 were `WrongEpoch` at signing; 23 records were made |
+
+The relay rows are the point of the experiment: over Bluetooth alone a
+relayed handshake completes. Its only visible effect is a larger GATT round
+trip (Table D), which is within the range an honest link also shows. This
+is why the app signs such records as UNRANGED and labels the hint "hint".
+The relay was simulated in software on the laptop; no relay hardware was
+used.
+
+**Epoch boundaries.** The fraction of connected handshakes refused at
+signing because the epoch changed mid-handshake rose with handshake
+duration: 1 of 28 (classical, about 1.3 s), 2 of 26 (about 4.7 s with 50 ms
+delays) and 5 of 28 (about 10 s with 500 ms delays). The phone's own log
+over the whole session (239 handshake attempts, including the attacks)
+shows 3 genuine boundary aborts at signing. Accepting the adjacent epoch
+(section 6.5) would remove this failure mode.
+
+**On the phone.** The phone's log of the same sessions
+(`phone/handshakes_phone.csv`) gives a median of 1,799 ms from receiving
+Hello_A to the confirmed Sign_B (n = 159 completed, all conditions
+pooled).
 
 ### What the prototype does not show (replace the list)
 
-- **Secure distance.** No ranging exchange inside the handshake. UWB and
-  Channel Sounding capability is detected and shown, but every encounter
-  made by the app is signed as UNRANGED and labelled "hint".
-- **Real-radio performance.** Handshake latency over Bluetooth, failure
-  rates against distance and walls, the round-trip-time distribution,
-  battery cost and address rotation were not measured.
-- **Bitcoin-confirmed anchor-out.** The first real chain head submitted to
-  OpenTimestamps was still pending when this was written. The time from
-  submission to a Bitcoin block, which sets the width of the time bracket,
-  is not measured yet.
+- **Secure distance.** No ranging exchange inside the handshake. Every
+  encounter is UNRANGED.
+- **Distances beyond 1 m, walls, phone-to-phone.** Only "under 1 m, line
+  of sight" was run, with a laptop as the second device.
+- **Battery.** Not measured: the phone was on USB power throughout.
 - **Formal proof.** The Tamarin model was updated for wire version 2 but
-  has not been run (section 13).
+  has not been run.
 - **Independent review.** None.
 
 ---
 
-## 2. New subsection 10.x, "Android application"
+## 2. New subsection 10.y, "Android application"
 
 **Architecture.** The app is written in Kotlin with Jetpack Compose and
-links the Rust core as `libsakshi_ffi.so` (1.17 MB for arm64-v8a)
-through UniFFI-generated bindings. Its layers are:
+links the Rust core as `libsakshi_ffi.so` (1.17 MB, arm64-v8a) through
+UniFFI-generated bindings.
 
 1. *Core (Rust).* Identity, chain, handshake state machines, proofs,
-   verification, encodings. The app never builds or parses a protocol
-   message itself.
-2. *Storage.* The device state, which includes the identity key and the
-   pseudonym seed, is serialised by the core and encrypted with AES-256-GCM
-   under a key held in the Android Keystore, in StrongBox where present. The
-   Keystore cannot hold the signing keys themselves: a fresh Ed25519 key is
-   derived from the seed every 60 seconds, and the Keystore cannot do that
-   derivation. The seed is therefore usable in app memory while the app
-   runs. There is no server and no backup.
-3. *Transport.* A Bluetooth LE binding (`docs/ble-binding.md`). The
-   responder runs a GATT server and advertises the service UUID with an
-   8-byte random token renewed every epoch; the device name is never
-   advertised. The initiator connects as a GATT client. Messages are
-   fragmented with a one-byte header, and the binding adds PING/PONG control
-   messages so that each side measures its own GATT round trip. The app
-   requests `BLUETOOTH_SCAN` with `neverForLocation` and no location
-   permission.
-4. *Anchors.* Before a meeting the app records the latest drand quicknet
-   round (anchor-in). About two minutes after the last encounter it submits
-   the chain head to two OpenTimestamps calendars and stores the receipts
-   (anchor-out). A burst of encounters costs one submission.
-5. *Ranging.* The app queries the Android 16 ranging service for UWB and
-   Channel Sounding support and displays it. A distance is labelled
-   "secure" only if it comes from ranging keyed by the handshake's ranging
-   key `H("sakshi/v2/ranging", channel key)`, which wire version 2
-   authenticates. That exchange is not implemented, so every encounter is
-   labelled "hint".
+   verification and encodings. The app never builds or parses a protocol
+   message.
+2. *Storage.* The device state, including the identity key and the
+   pseudonym seed, is encrypted with AES-256-GCM under a Keystore key. On
+   the SM-S948B the app reports that key as StrongBox-backed. The Keystore
+   cannot hold the signing keys themselves, because a fresh Ed25519 key is
+   derived from the seed every 60 seconds. So the seed is in app memory
+   while the app runs. There is no server and no backup.
+3. *Transport.* A Bluetooth LE binding (`docs/ble-binding.md`): GATT
+   server as responder, GATT client as initiator, a one-byte fragment
+   header, and control messages for the MTU and for the round-trip hint.
+   The app advertises only the service UUID and an 8-byte random token,
+   never its name. It requests `BLUETOOTH_SCAN` with `neverForLocation` and
+   no location permission.
+4. *Anchors.* The app records the latest drand quicknet round before
+   meetings: 1,389 ms on the phone, one observation. About two minutes after
+   the last of a burst of encounters it submits the chain head to two
+   OpenTimestamps calendars: 4,003 ms on the phone for both, one
+   observation. A burst of encounters costs one submission.
+5. *Ranging.* The app queries the Android 16 ranging service. On the
+   SM-S948B it reports UWB enabled, with configurations 1/2/3/4/6 including
+   provisioned STS, and Bluetooth Channel Sounding enabled at **security
+   level 1 only**. A distance is labelled "secure" only if it comes from
+   ranging keyed by the handshake's ranging key. That exchange is not
+   implemented, so every encounter is labelled "hint".
+
+**What the phone taught the binding.** Five faults found on Android 17
+shaped the binding and are worth stating, because each would break a
+deployment.
+
+- Restarting advertising every epoch with a reused callback leaked
+  advertising sets: four ran at once, each still broadcasting an old token.
+- Android 17 ties a GATT server to the advertising set a client connected
+  through. Stopping that set during a connection (the epoch rotation)
+  detached the server, and the peer's next write failed with "invalid
+  handle". Rotation is therefore paused while a peer is connected.
+- Cancelling an extra link to the same host detached the server in the same
+  way. The responder now binds its session to the first device that writes.
+- The server is never told an MTU that was negotiated before the app's
+  server was attached to the link. It fell back to 20-byte indications, and
+  a handshake took 11 to 14 seconds. The client now declares its MTU in a
+  control message, which cut the classical handshake to 1.3 to 2.1 s.
+- A hybrid phone sends its 1,312-byte ML-DSA key in every Hello, even to a
+  classical peer, as the specification says. Against a classical laptop
+  this made the phone send 1,418 instead of 106 bytes in its Hello, for a
+  record that is classical anyway.
 
 **Screens and user flow.**
 
-1. *Onboarding.* Explains what the app does and does not prove, and offers
-   the post-quantum hybrid mode. "Create my identity" makes the keys and
-   fetches the first beacon. *[Figure placeholder: onboarding screen]*
-2. *Identity.* Long-term public key, post-quantum fingerprint, where the
-   wrapping key lives (StrongBox, TEE or software), chain length and head,
-   anchor counts, and buttons to fetch a beacon or publish the head now.
-   Settings: accept Bluetooth-only (unranged) encounters, off by default as
-   the specification requires; hybrid mode; and whether to let people you
-   meet name you as their witness. *[Figure placeholder: identity screen]*
-3. *Meet.* Shows the phone's ranging capabilities and the hint/secure
-   rule. "Discoverable" advertises and accepts one handshake at a time;
-   "Look for people nearby" lists Sakshi devices by their per-epoch token
-   and signal strength, labelled "not a distance". Tapping *Meet* runs the
-   handshake; the result line gives the record number and the Bluetooth
-   round trip, marked as a hint. *[Figure placeholder: meet screen during a
-   handshake]*
+1. *Onboarding.* Explains what the app proves and does not prove, and
+   offers the hybrid mode. *[Figure placeholder: onboarding screen]*
+2. *Identity.* Long-term key, post-quantum fingerprint, key storage
+   (StrongBox on the test phone), chain and anchor counts, buttons to
+   fetch a beacon or publish the head, and settings: accept Bluetooth-only
+   encounters (off by default, as the specification requires), hybrid mode,
+   and whether people you meet may name you as their witness. *[Figure
+   placeholder: identity screen]*
+3. *Meet.* The phone's ranging capabilities and the hint/secure rule, a
+   "Discoverable" switch, a list of nearby Sakshi devices by per-epoch
+   token and signal strength (labelled "not a distance"), and a *Meet*
+   button per device. *[Figure placeholder: meet screen]*
 4. *Encounters.* Each encounter's minute, the peer's pseudonym, the role,
-   the distance status (UNRANGED with the BLE round-trip hint, or a secure
-   bound) and whether the witness agreed to be named. *[Figure placeholder:
-   encounter list]*
-5. *Proof export.* For one encounter: import the witness's opening or share
-   your own, then build the proof. Proofs up to 2,953 bytes are shown as one
-   QR code (byte mode, error-correction level L), and every proof can be
-   shared as a file. *[Figure placeholder: proof QR code]*
-6. *Verify.* Open a proof file. The app shows its contents, looks up the
-   drand round and the OpenTimestamps receipts (upgrading them and checking
-   the Bitcoin block header), runs the core verifier and shows PASS or FAIL
-   with the time bracket. Accepting unranged proofs is a verifier choice and
-   off by default. *[Figure placeholder: verify screen, PASS and FAIL]*
+   the distance status (UNRANGED with the Bluetooth hint) and whether the
+   witness agreed to be named. *[Figure placeholder: encounter list]*
+5. *Proof export.* Import the witness's opening or share yours, then build
+   the proof. Proofs up to 2,953 bytes are shown as one QR code; every proof
+   can be shared as a file. *[Figure placeholder: proof QR code]*
+6. *Verify.* Open a proof file. The app looks up the drand round and the
+   OpenTimestamps receipts itself, runs the core verifier and shows PASS or
+   FAIL with the time bracket. *[Figure placeholder: verify screen]*
 
 ---
 
 ## 3. Section 6, "Networking and deployment" (replacements)
 
-### 6.1 The local link: replace the last two paragraphs before "Scope of the distance claim"
+### 6.1 The local link: replace the two paragraphs before "Scope of the distance claim"
 
 The handshake messages are small. Classically they total 452 bytes in six
-messages (106, 106, 50, 50, 74 and 66 bytes). The Bluetooth LE binding
-(`docs/ble-binding.md`) carries each message as one or more GATT values,
-each with a one-byte fragment header. *Computed* from the binding: with the
-largest ATT MTU Android requests (517 bytes, 513-byte values), every
-classical message is one value, and the hybrid messages need 3, 3, 1, 1, 5
-and 5 values. Over the air the binding also sends PING/PONG control
-messages, 10 bytes each, so that each side measures its own GATT round trip.
-Handshake latency over Bluetooth, the negotiated MTU and the failure rate
-were not measured (section 10).
+messages (106, 106, 50, 50, 74 and 66 bytes); hybrid, 7,916 bytes. Both
+totals were measured over the air. The Bluetooth LE binding
+(`docs/ble-binding.md`) carries them as GATT writes and indications with a
+one-byte fragment header. Under 1 m and line of sight, between a Windows
+laptop and an Android 17 phone, a classical handshake took a median of
+1,262 ms without hint round trips and 2,102 ms with five per side, and a
+hybrid one 3,575 ms (section 10.x, Table C). In every condition every
+handshake that got a connection completed, apart from refusals at an epoch
+boundary. Connection set-up took longer than the handshake (medians 5.7 to
+6.2 s). The GATT round trip, the only timing Bluetooth offers, had a median
+of 120 ms. That is two connection intervals, and as a measure of distance it
+means nothing.
 
 Wire version 2 resolves the binding question left open in the first draft.
 The transcript both devices sign now includes `xbind = H(xpk_A, xpk_B)`, so
-both signatures confirm that the two sides used the same X25519 keys. A
-man in the middle who replaces the keys can still read both sealed heads
-before the handshake fails. But A and B then sign different transcripts, the
-first signature check fails, and no record is made. The new test
-`substituted_x25519_keys_break_the_handshake` runs exactly this attack, and
-the same test fails if `xbind` is removed. The ranging key
-`H("sakshi/v2/ranging", channel key)` is therefore confirmed by both
-signatures and is session specific: a relay that splits the channel holds a
-different ranging key on each side (asserted by the same test). Whether a
-phone's ranging service accepts an application-supplied key decides whether
-this can be used. Android's ranging API has a `sessionKeyInfo` field for UWB
-with provisioned STS; using it inside the handshake is future work.
+both signatures confirm that the two sides used the same X25519 keys. A man
+in the middle who replaces the keys can still read both sealed heads, but
+the two sides then sign different transcripts and no record is made (test
+`substituted_x25519_keys_break_the_handshake`; the test fails if `xbind` is
+removed). The ranging key `H("sakshi/v2/ranging", channel key)` is
+therefore confirmed by both signatures and is session specific. Using it
+needs a ranging service that accepts an application key. Android's UWB
+parameters have a `sessionKeyInfo` field for provisioned STS, which the test
+phone supports. Its Channel Sounding reports security level 1 only, which
+does not resist distance manipulation.
 
 ### 6.1 Scope of the distance claim: add after the first paragraph
 
-In the Android app a Bluetooth-only encounter is signed with `rtt_ns =
-UNRANGED`. The GATT round trip is stored next to the record as a local hint
-and never enters the signed transcript, so no verifier can mistake it for a
-bound. The app labels it "hint". The relay-delay experiment that would show
-how far the hint moves under a relay was not run (section 10).
+Measured, not argued: a relay simulated by delaying every message by 50 ms
+or 500 ms still produced co-signed records in 24 of 26 and 23 of 28
+connected runs. The refusals were epoch-boundary refusals, not detection.
+The GATT round trip rose from a 120 ms median to 209 and 601 ms, but the
+honest link already ranged up to 420 ms. Bluetooth-only encounters are
+therefore signed UNRANGED, and the round trip is stored only as a local
+hint.
+
+### 6.2 Address rotation (new paragraph; replaces the radio-address sentence in 8.3)
+
+SPEC 5.6 requires the link-layer address to change every epoch, or the
+address becomes the stable identifier that the encrypted heads were meant to
+remove. Android's public API gives an app no direct control of its
+advertising address. Measured on the SM-S948B (`eval/run_adverts.sh`, 26.7
+minutes, 3,964 advertisement reports heard by the laptop), restarting the
+advertising set at each epoch boundary does produce a new address each
+epoch:
+
+- 28 addresses and 28 tokens were seen. No token appeared under two
+  addresses, and no address carried two tokens.
+- In 25 of 26 full one-minute windows exactly one address had more than a
+  few reports. The dominant address carried at least 93.4 % of a window's
+  reports (median 98.3 %).
+- The laptop first heard each new address 0.2 to 4.9 s after the minute
+  boundary (median 1.1 s).
+
+So the epoch, the token and the address change together, and an observer
+cannot link two epochs by address. Two caveats. The rotation is paused
+while a peer is connected, because Android 17 detaches the GATT server when
+its advertising set stops (section 10.y); a long connection can stretch
+one address across an epoch boundary. And this was measured on one phone
+model and OS build; the behaviour comes from the Bluetooth stack, not the
+specification, so it must be re-checked per platform.
 
 ### 6.3 The anchor network: replace the section
 
 The prototype uses two public services, neither run by the author.
-Anchor-in is the drand quicknet beacon (one round every 3 seconds; the
+Anchor-in is the drand quicknet beacon: one round every 3 seconds; the
 beacon value is the round's 32-byte randomness, and its time follows from
-the round number). Anchor-out is OpenTimestamps: the 32-byte chain head is
-submitted to two calendars, which aggregate it into a Bitcoin transaction;
-the "not after" time is the header time of the block that confirms it.
-Neither service needs an account. Both see the requester's IP address; the
-submitted head reveals nothing about the chain.
+the round number. Anchor-out is OpenTimestamps: the 32-byte chain head is
+submitted to two calendars, which aggregate it into a Bitcoin transaction.
+The "not after" time is the header time of the confirming block. Neither
+service needs an account. Both see the requester's IP address; the head
+reveals nothing.
 
-One end-to-end run on 12 December 2026 (`eval/anchor_e2e.py`) fetched a
-drand round in 1,732 ms (3.5 s after the round was produced), and the
-submission to two calendars took 2,415 ms in total and returned receipts of
-242 and 205 bytes. These are single observations from one home connection,
-not distributions. The receipts were still pending when this was written,
-so the time to Bitcoin confirmation, and with it the achievable bracket
-width, is not measured yet.
+Measured on 12 December 2026 (laptop on a home connection; `anchor_e2e.py`;
+phone figures from the app's own log):
 
-This changes the bracket arithmetic of the first draft. With
-OpenTimestamps, "publishes within the hour" means the time of a Bitcoin
-block, which comes after submission by the calendars' aggregation interval
-plus confirmation time. A Bitcoin header time may also differ from real
-time by up to about two hours under the consensus rules. The one-hour
-default window in the prototype verifier will reject OpenTimestamps-anchored
-proofs whenever confirmation takes longer than that. The app's verifier
-therefore uses 24 hours, a policy choice rather than a measurement. A
-transparency log that returns a signed timestamp at once would give tighter
-brackets at the price of trusting its operator's clock.
+- drand fetch: 1,732, 1,052 and 1,043 ms on the laptop (3 runs), and
+  1,389 ms on the phone.
+- OpenTimestamps submission to two calendars: 2,415, 2,857 and 2,423 ms on
+  the laptop, and 4,003 ms on the phone. Receipts were 172 to 242 bytes per
+  calendar.
+- The first chain head was confirmed in Bitcoin block 979772, whose header
+  time was 569 s after submission. The resulting bracket was 577 s wide,
+  and the proof verified (PASS) against times the verifier looked up
+  itself.
+- The receipt was not yet upgradable 4 minutes after submission and was
+  found upgraded at the next check, about 4 hours later. Two later
+  submissions were still pending at the last check, 100 and 101 minutes
+  after submission.
+
+Two consequences. First, the bracket and its verifiability differ: the
+"not after" value was within 10 minutes of submission, but a verifier could
+not check it for at least an hour (more than 100 minutes for the two later
+submissions). Second, a Bitcoin header time may
+differ from real time by up to about two hours under the consensus rules,
+so the bracket's precision is bounded by that, whatever the observed
+delay. The app's verifier window is 24 hours, a policy choice. The
+prototype's one-hour default would have accepted the measured proof.
 
 The evidence now carries the lookup hints (the drand round and the
-OpenTimestamps receipts), so a verifier needs no out-of-band information.
-It still needs the network for the two lookups. Offline verification would
-need the beacon's BLS signature check and the Bitcoin headers to be
-available locally; neither is implemented.
+OpenTimestamps receipts). A verifier needs no out-of-band information, but
+it needs the network for the two lookups.
 
 ### 6.4 Moving a proof to a verifier: replace the paragraph
 
 A one-witness classical proof file is 895 bytes without lookup hints and
-2,343 bytes with real drand and OpenTimestamps hints (measured). Both fit in
-one QR code (at most 2,953 bytes in binary mode). The margin with hints is
-about 600 bytes, so two witnesses' evidence will not fit. Hybrid proofs
-(23,287 bytes) travel as files. Scanning reliability of a near-capacity QR
-code on phone screens was not measured.
+2,203 to 2,343 bytes with real hints (3 runs). Both fit in one QR code (at
+most 2,953 bytes in binary mode), but the margin with hints is about 600
+bytes, so two witnesses' evidence will not fit. Hybrid proofs (23,287
+bytes) travel as files. QR scanning reliability near capacity was not
+measured.
 
 ### 6.5 Failure modes: changes
 
-- **Clock tolerance.** Unchanged in the core: both devices must be in the
-  same 60-second epoch at every signing step. Over Bluetooth a handshake
-  takes long enough that handshakes near a minute boundary may fail. The
-  rate was not measured.
-- **Denial of service.** The responder accepts one connection at a time and
-  refuses others. Wrong-epoch Hellos are rejected before any signature
-  work. Rate limiting is not implemented.
-- **Battery.** Not measured (section 10). The app scans only after the user
-  turns on "Look for people nearby", and keeps scanning until it is turned
-  off; there is no duty cycling yet.
+- **Clock tolerance.** Measured: handshakes are refused when the epoch
+  changes mid-handshake, at a rate that grows with handshake duration (1 in
+  28 at about 1.3 s, 5 in 28 at about 10 s). Accepting the adjacent epoch
+  would remove it.
+- **Connection set-up.** On Windows, 7 of 90 under-1 m runs failed to
+  connect and 2 heard no advertisement within 8 s (conditions in Table C).
+  These failures happen before the protocol starts.
+- **Denial of service.** The responder serves one session at a time,
+  bound to the first device that writes, and ignores writes from others.
+  Wrong-epoch Hellos are rejected before any signature work (26 of 26
+  measured). Rate limiting is not implemented.
+- **Battery.** Not measured.
 
 ---
 
 ## 4. Section 13, "Limitations" (replace the list)
 
-- **No formal proof.** The properties are argued and tested, not proved.
-  The Tamarin model now covers wire version 2 and adds a `channel_agreement`
-  lemma for the X25519 binding, but it still has not been run: Tamarin has
-  no native Windows build and WSL was not installed on the machine used.
-  The install steps are in `tamarin/README.md`. A static reading suggests
-  that `head_secret_if_channel_unmodified` is stated too strongly, because a
-  chain head is reused across sessions until the chain grows. That is a
-  hypothesis for the tool to confirm.
-- **No secure distance yet.** The app detects UWB and Channel Sounding but
-  does not range inside the handshake. All encounters made with it are
-  UNRANGED and are rejected by a verifier with a distance policy.
-- **Real-radio evaluation incomplete.** The app, the Bluetooth binding, a
-  laptop-side peer and the measurement scripts exist. Bluetooth latency,
-  failure rates against distance and walls, round-trip-time distributions,
-  battery cost, address rotation and the attacks over the air were not
-  measured, because only one phone was available and it disconnected
-  during the session. Phone-to-phone handshakes need a second phone.
+- **No formal proof.** The Tamarin model covers wire version 2 and adds a
+  `channel_agreement` lemma, but has not been run: Tamarin has no native
+  Windows build and WSL was not installed. The steps are in
+  `tamarin/README.md`. A static reading suggests that
+  `head_secret_if_channel_unmodified` is stated too strongly, because a
+  chain head is reused across sessions; this is a hypothesis for the tool.
+- **No secure distance.** Every encounter made with the app is UNRANGED.
+  The test phone offers UWB with provisioned STS, which could carry the
+  handshake's ranging key. Its Channel Sounding offers only security level
+  1. Neither is integrated.
+- **Narrow real-radio evaluation.** One phone and one Windows laptop, under
+  1 m, line of sight, 30 runs per condition. Distances of 2, 5 and 10 m,
+  walls, other phones and phone-to-phone handshakes were not measured.
+  Battery cost was not measured: the phone was on USB power.
+- **The relay is simulated.** The relay experiment delays messages in
+  software; it shows what the hint does, not how real relay hardware
+  performs.
 - **The distance bound depends on hardware.** Unchanged (section 6.1).
-- **Address rotation is not under the app's control.** Android's public
-  API (API 36/37) gives an app no way to choose its advertising address. The
-  system uses a resolvable private address on its own rotation schedule,
-  which is not the 60-second epoch the specification asks for. The app
-  rotates its token every epoch, but within one address period an observer
-  can link tokens by address. How often the address changes was not
-  measured.
-- **Key storage.** The state is wrapped by a Keystore key, but the seed
-  that derives every epoch key is in app memory while the app runs. Moving
-  per-epoch derivation into secure hardware needs hardware that supports
-  it.
-- **Anchor latency.** OpenTimestamps gives a trustless "not after" time
-  only after Bitcoin confirmation. The resulting bracket was not measured
-  (section 6.3).
-- **Residual privacy limits.** A peer or active attacker that completes a
-  handshake, or an attacker that substitutes the X25519 keys and then
-  aborts, learns the chain head. Handshakes within one epoch are linkable.
-- **Unaudited post-quantum code.** Unchanged.
-- **Collusion and key theft.** Unchanged.
-- **Incomplete prior-art search.** Unchanged.
+- **Address rotation depends on the platform.** On the test phone the
+  advertising address changed every epoch (section 6.2), but only because
+  the app restarts its advertising set; no API guarantees it, and rotation
+  pauses during a connection.
+- **Key storage.** The wrapping key is in StrongBox, but the seed that
+  derives every epoch key is in app memory while the app runs.
+- **Anchor latency.** A Bitcoin-anchored "not after" time becomes
+  verifiable only after calendar confirmation, which took more than 100 minutes
+  for the two runs still pending at the last check.
+- **Residual privacy limits.** A peer, or an attacker who substitutes the
+  X25519 keys before the handshake fails, learns the chain head.
+  Handshakes within one epoch are linkable.
+- **Unaudited post-quantum code; collusion and key theft; incomplete
+  prior-art search.** Unchanged.
 
 ---
 
 ## 5. Consequential edits elsewhere in the paper
 
-- Abstract, "Status of this version": add that a Kotlin Android app over
-  the Rust core exists and real anchors are used. It is still true that no
-  real-radio evaluation is reported and that the Tamarin model has not been
-  run.
-- Section 4.2, step 5: "appends the 336-byte co-signed record" → "368-byte
-  record". Add to step 4: "and a hash of both X25519 keys".
-- Section 8.3, last paragraph: replace the sentence that begins "The channel
-  keys are also not inside the signed transcript" with: "Wire version 2
-  signs a hash of both X25519 keys, so a key substitution makes the
-  handshake fail (section 6.1)."
-- Table of hybrid costs (old Table 15): record 7,800 → 7,832; proof 23,225
-  → 23,257 (evidence) or 23,287 (file); handshake timings as Table B, with
-  the hardware named.
+- Abstract, "Status of this version": a Kotlin Android app over the Rust
+  core exists, uses real public anchors, and was evaluated over Bluetooth
+  against a laptop at under 1 m. Secure ranging is not integrated, and the
+  Tamarin model has not been run.
+- Section 4.2, step 5: "336-byte" → "368-byte"; step 4: add "and a hash of
+  both X25519 keys".
+- Section 8.3, last paragraph: replace "The channel keys are also not
+  inside the signed transcript ..." with "Wire version 2 signs a hash of
+  both X25519 keys, so a key substitution makes the handshake fail
+  (section 6.1)." Replace the radio-address limit with section 6.2 above.
 - Old Table 14: record 336 → 368; proofs 833 → 865 and 64,801 → 64,833;
-  gathering proof 2,691 → 2,787.
-- Section 13.3, "Code and specification": "33 tests" → "45 tests"; add the
-  Android app, the BLE binding document and the evaluation scripts.
+  gathering 2,691 → 2,787; timings from Table B with the hardware named.
+- Old Table 15: record 7,800 → 7,832; proof 23,225 → 23,257 (evidence) or
+  23,287 (file); handshake timings from Table B.
+- Section 13.3: "33 tests" → "45 tests"; add the Android app, the BLE
+  binding document and `eval/`.
 
 ---
 
 ## 6. What the results contradict in the current paper
 
-1. **"All 33 tests pass" and the sizes 336, 833, 64,801, 2,691, 7,800 and
-   23,225 bytes** are out of date after wire version 2: 45 tests, and 368,
-   865, 64,833, 2,787, 7,832 and 23,257 bytes.
-2. **Section 6.1 and section 8.3 say the channel keys are not in the
-   transcript and that binding the ranging is an open item.** The binding
-   itself is now done; only its use by a ranging radio remains open.
-3. **Section 6.4: "A one-witness classical proof ... is 833 bytes ... fits
-   in one code."** The evidence is 865 bytes, but a usable proof file that
-   carries its anchor hints is 2,343 bytes. It still fits, with little
-   margin.
-4. **Section 6.3: the two-hour worst case and the one-hour default window.**
-   With OpenTimestamps as the public log, "not after" is a Bitcoin block
-   time, which follows submission by an unmeasured but non-trivial delay
-   and may differ from real time by up to about two hours. The paper's
-   bracket arithmetic assumed a log that timestamps at once.
-5. **Section 8.3 and SPEC 5.6: "the radio link-layer address must rotate
-   every epoch".** An Android app cannot do this through the public API.
-   The requirement holds for the protocol; what it implies on Android is
-   that a stable address persists for the system's rotation period.
-6. **Table 15: hybrid handshake "1.7 to 1.9 ms" against classical "0.2 to
-   0.3 ms" (a ratio of 6 to 9).** On the laptop, the session-level handshake
-   measured 1.20 to 1.24 ms (hybrid) against 0.34 to 0.37 ms (classical)
-   medians, a ratio of about 3.5. The quantity differs (the new benchmark
-   includes X25519, AEAD and message encoding) and so does the CPU, so this
-   is not a like-for-like contradiction. The ratio should not be quoted
-   without the hardware. The narrated demo's in-memory handshake on the
-   laptop took 0.27 ms classical and 1.26 ms hybrid in one run
-   (`eval/results/demo-*.txt`).
-7. **Section 10, "No key storage or mobile app."** Both now exist, with the
-   Keystore limit described in section 2.
-8. **Nothing measured contradicts the security claims.** The attack tests
-   all still pass. The over-the-air attacks were not run.
+1. **Sizes and test count** (336, 833, 64,801, 2,691, 7,800, 23,225 bytes;
+   33 tests) are out of date after wire version 2: 368, 865, 64,833, 2,787,
+   7,832, 23,257 bytes; 45 tests.
+2. **"The channel keys are not in the transcript; binding the ranging is
+   open"** (sections 6.1, 8.3). The binding is done; only its use by a
+   ranging radio remains open.
+3. **"A one-witness classical proof is 833 bytes and fits in one QR code"**
+   (section 6.4). The evidence is 865 bytes, but a proof file that carries
+   its anchor hints is 2,203 to 2,343 bytes. It still fits, with about 600
+   bytes to spare.
+4. **The anchor bracket arithmetic** (section 6.3) assumed a log that
+   timestamps at once. With OpenTimestamps the "not after" value was within
+   10 minutes of submission in the one confirmed run, but it could be
+   verified only after more than an hour. Header times carry a consensus
+   tolerance of about two hours.
+5. **"Real Bluetooth timings depend on connection intervals and have not
+   been measured"** (section 6.1). They are measured now: about 1.3 s for
+   the classical handshake and 3.6 s for the hybrid one, dominated by GATT
+   round trips.
+6. **The paper's ranking of Channel Sounding as a ranging option for
+   phones** (section 6.1 table). On the test phone it is available but only
+   at security level 1, so it cannot give a secure bound there. Which
+   phones offer level 4 needs checking.
+7. **Hybrid cost ratio** (old Table 15: 1.7–1.9 ms against 0.2–0.3 ms, a
+   ratio of 6–9). Measured ratios are about 3.5 (laptop) and 3.5 to 4
+   (phone) for the session-level handshake. The quantity and hardware
+   differ from the first draft's, so the ratio should always be quoted with
+   both.
+8. **"No key storage or mobile app"** (section 10). Both now exist, with the
+   Keystore limit in section 10.y.
+9. **"The radio address rotation ... has not been tested"** (sections 8.3,
+   13). It has been tested: on the SM-S948B the address changed with every
+   epoch (section 6.2). An earlier draft of these notes said Android offers
+   no such control. That was wrong for this phone, where restarting the
+   advertising set suffices, though the API makes no promise.
+10. **"Clock tolerance ... honest phones near a minute boundary would fail"**
+   (section 6.5) is not contradicted. It is confirmed and quantified.
+11. **Nothing measured contradicts the security claims.** Every replay,
+    wrong-epoch and tampered-head attempt that reached the phone was
+    rejected. The relay result is what the paper already says about
+    Bluetooth-only proximity.
 
 ---
 
@@ -382,15 +500,12 @@ code on phone screens was not measured.
 
 | Item | Why | How to measure |
 | --- | --- | --- |
-| BLE handshake latency, bytes on the air (GATT), failure rate at 0.5/1/2/5/10 m, with and without a wall | The phone disconnected after the first build and did not return during the session; distances need someone to move the devices | `eval/run_ble.sh 1m-los` and so on, 30 handshakes per condition |
-| RTT distribution | as above | same runs, `ble-rtt.csv` |
-| Battery drain per hour of scanning | phone unavailable; needs an hour unplugged per mode | `eval/run_battery.sh scan 60` and `idle 60` |
-| Classical vs hybrid cost on the phone's CPU | phone unavailable | `eval/run_bench.sh phone` |
-| Replay, wrong-epoch Hello, tampered head, relay with added delay over the air | phone unavailable (all four pass as in-memory tests) | `eval/run_attacks.sh` |
-| Advertising address rotation interval | phone unavailable | `eval/run_adverts.sh 60` |
-| UWB / Channel Sounding ranging accuracy | ranging inside the handshake not implemented; needs two capable phones | – |
+| Failure rate at 2, 5 and 10 m, and through a wall | each placement needs someone to move the phone | `eval/run_ble.sh 2m-los` etc. |
+| Battery drain per hour of scanning | the phone was on USB power; needs an hour unplugged per mode | `eval/run_battery.sh scan 60` and `idle 60` |
+| UWB / Channel Sounding ranging | not integrated; needs two capable phones | – |
 | Phone-to-phone handshake | needs a second phone | the app's Meet screen on both |
-| Bitcoin confirmation delay of the anchor-out | still pending | `python eval/anchor_e2e.py finish --dir eval/results/e2e-1` |
+| Hybrid proof file with real hints | not run | `anchor_e2e.py` with `sakshi-dev new --hybrid` |
+| Bitcoin confirmation delay, runs 2 and 3 | still pending when written | `python eval/anchor_e2e.py finish --dir eval/results/e2e-2` |
 | Tamarin results | tool not installed (no WSL) | `tamarin/README.md` |
 | Link-layer bytes, retransmissions | needs a BLE sniffer | – |
 | QR scanning reliability near 2,953 bytes | not attempted | – |

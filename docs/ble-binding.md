@@ -35,10 +35,15 @@ second connection while one is active.
   data for the service UUID holding an 8-byte random token.
 - The token is drawn fresh every epoch (60 s) and advertising is restarted
   with it. The device name and TX power are **not** advertised.
-- The link-layer address must also change (SPEC 5.6). On Android the public
-  API (API 36) gives an app no control of the advertising address; the
-  system uses a resolvable private address and rotates it on its own
-  schedule. `eval/` measures that schedule; it is not one epoch.
+- The link-layer address must also change (SPEC 5.6). Android's public API
+  gives an app no direct control of the advertising address, but each new
+  advertising set gets a new private address. Measured on a Samsung
+  SM-S948B, Android 17 (`eval/run_adverts.sh`): restarting the set every
+  epoch gave one new address per epoch, with no token shared between
+  addresses. Re-check this per platform.
+- Advertising is NOT restarted while a peer is connected: on Android 17,
+  stopping the set a client connected through detaches the GATT server from
+  that connection.
 
 ## Framing
 
