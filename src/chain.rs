@@ -62,6 +62,29 @@ impl Chain {
         Chain { entries: Vec::new(), heads: vec![h("sakshi/v0/genesis", &[&r])] }
     }
 
+    /// Rebuild a chain from its genesis head and entries (used when loading
+    /// saved state). Heads are recomputed, never trusted from storage.
+    pub fn from_entries(genesis: Hash, entries: Vec<Entry>) -> Self {
+        let mut c = Chain { entries: Vec::with_capacity(entries.len()), heads: vec![genesis] };
+        for e in entries {
+            c.append(e);
+        }
+        c
+    }
+
+    pub fn genesis(&self) -> Hash {
+        self.heads[0]
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// Position of `head` in this chain: `Some(i)` means `head_before(i)`.
+    pub fn index_of_head(&self, head: &Hash) -> Option<usize> {
+        self.heads.iter().position(|h| h == head)
+    }
+
     pub fn head(&self) -> Hash {
         *self.heads.last().unwrap()
     }

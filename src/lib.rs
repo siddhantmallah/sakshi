@@ -7,6 +7,7 @@
 
 pub mod chain;
 pub mod channel;
+pub mod codec;
 pub mod crypto;
 pub mod encounter;
 pub mod identity;

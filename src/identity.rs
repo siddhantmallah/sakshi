@@ -58,6 +58,22 @@ impl Identity {
         Identity { lt: SigningKey::from_bytes(&k), seed }
     }
 
+    /// The 64 secret bytes (long-term key seed, then pseudonym seed). Used
+    /// only to persist an identity; callers must store them encrypted (the
+    /// Android app wraps them with a Keystore key).
+    pub fn to_secret_bytes(&self) -> [u8; 64] {
+        let mut out = [0u8; 64];
+        out[..32].copy_from_slice(&self.lt.to_bytes());
+        out[32..].copy_from_slice(&self.seed);
+        out
+    }
+
+    pub fn from_secret_bytes(b: &[u8; 64]) -> Self {
+        let lt: [u8; 32] = b[..32].try_into().unwrap();
+        let seed: [u8; 32] = b[32..].try_into().unwrap();
+        Identity { lt: SigningKey::from_bytes(&lt), seed }
+    }
+
     pub fn public(&self) -> PubKey {
         self.lt.verifying_key().to_bytes()
     }

@@ -21,6 +21,23 @@ pub trait AnchorOracle {
     fn publish_time(&self, head: &Hash) -> Option<u64>;
 }
 
+/// Anchor times supplied by the verifier from its own lookups (for example
+/// the output of `eval/fetch_anchors.py`). Never filled from the proof file.
+#[derive(Default, Clone, Debug)]
+pub struct AnchorTable {
+    pub beacons: HashMap<Hash, u64>,
+    pub published: HashMap<Hash, u64>,
+}
+
+impl AnchorOracle for AnchorTable {
+    fn beacon_time(&self, beacon: &Hash) -> Option<u64> {
+        self.beacons.get(beacon).copied()
+    }
+    fn publish_time(&self, head: &Hash) -> Option<u64> {
+        self.published.get(head).copied()
+    }
+}
+
 /// Everything needed to check one encounter from the prover's side.
 #[derive(Clone, Debug)]
 pub struct Evidence {
