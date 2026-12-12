@@ -1,6 +1,7 @@
 package org.sakshi.app.data
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -38,7 +39,9 @@ class Repo(private val ctx: Context) {
 
     init {
         if (stateFile.exists()) {
+            val t0 = System.nanoTime()
             _device.value = SakshiDevice.load(SecureStore.decrypt(stateFile.readBytes()))
+            Log.i("SakshiStore", "load in ${(System.nanoTime() - t0) / 1_000_000} ms")
             applySettings()
         }
     }
@@ -53,9 +56,12 @@ class Repo(private val ctx: Context) {
     @Synchronized
     fun save() {
         val d = _device.value ?: return
+        val t0 = System.nanoTime()
+        val plain = d.save()
         val tmp = File(dir, "state.bin.enc.tmp")
-        tmp.writeBytes(SecureStore.encrypt(d.save()))
+        tmp.writeBytes(SecureStore.encrypt(plain))
         tmp.renameTo(stateFile)
+        Log.i("SakshiStore", "save ${plain.size} bytes in ${(System.nanoTime() - t0) / 1_000_000} ms")
         version.value++
     }
 
