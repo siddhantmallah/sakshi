@@ -10,3 +10,5 @@ ts_unix,dir,phase,key,value
 1797058559,eval/results/e2e-1,start,proof_bytes,2343
 1797058568,eval/results/e2e-1,finish,verify_exit,1
 1797058568,eval/results/e2e-1,finish,bitcoin_block_time,pending
+1797058791,eval/results/e2e-1,finish,verify_exit,1
+1797058791,eval/results/e2e-1,finish,bitcoin_block_time,pending

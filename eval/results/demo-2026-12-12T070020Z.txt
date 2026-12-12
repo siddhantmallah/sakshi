@@ -1,0 +1,39 @@
+# device=laptop cpu=Intel-Core-Ultra-7-258V date=2026-12-12T070020Z script='cargo run --release' (src/demo.rs) note='sizes are deterministic; timings vary between runs'
+== 1. Four phones, no server, no GPS ==
+  Asha   identity cb55e4ed  (never broadcast)
+  Bilal  identity 96d59ad3  (never broadcast)
+  Chen   identity df7ecc6a  (never broadcast)
+  Divya  identity 9d175273  (never broadcast)
+
+== 2. Each phone notes a public beacon ("not before" anchor) ==
+  beacon 11268d65 published at t0
+
+== 3. They meet. Phones handshake over short-range radio ==
+  Asha <-> Bilal  pseudonyms 4a88d6ad / 3f2eee27  round trip 11 ns  record 953d74b2
+  Bilal <-> Chen  pseudonyms 3f2eee27 / 86d43638  round trip 17 ns  record 52f20870
+  Chen <-> Divya  pseudonyms 86d43638 / 9adb2c3c  round trip 24 ns  record b7f2f274
+
+== 4. Later, each phone publishes one 32-byte chain head ("not after" anchor) ==
+
+== 5. Gathering proof, checked by a stranger ==
+  VALID: all 4 were together, between t0+0s and t0+300s
+  proof size: 2787 bytes. It contains no location.
+
+== 6. Attacks ==
+  relay from 5 km away        -> refused: TooFar { measured_ns: 33357, limit_ns: 100 }
+  edit the time in a record   -> rejected: BadRecordSignature
+  claim someone else's record -> rejected: BadProverOpening
+  invent an unnamed witness   -> rejected: NotEnoughWitnesses { have: 0, need: 1 }
+
+== 7. Timings on this machine ==
+  full handshake, both sides (2 signatures made, 4 checked): 274.185µs
+  verify a 1-witness proof: 211.409µs
+  encounter record: 368 bytes
+  proof, nothing else between the anchors: 865 bytes
+  proof, 1999 other entries between the anchors: 64833 bytes, verified in 376.5µs
+
+== 8. Hybrid post-quantum mode (Ed25519 + ML-DSA-44) ==
+  full hybrid handshake, both sides: 1.264392ms
+  verify a 1-witness hybrid proof: 755.777µs
+  hybrid record: 7832 bytes
+  hybrid proof, nothing else between the anchors: 23257 bytes
