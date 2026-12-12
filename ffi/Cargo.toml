@@ -1,0 +1,24 @@
+[package]
+name = "sakshi-ffi"
+version = "0.1.0"
+edition = "2024"
+description = "UniFFI bindings for the Sakshi core (Android/Kotlin). No protocol logic lives here."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "sakshi_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+sakshi = { path = ".." }
+rand = "0.8"
+thiserror = "2"
+uniffi = "0.33"
+hex = "0.4"
