@@ -46,8 +46,8 @@ the devices. Distances are as reported by the operator, not checked by us.
 | 2m-los | 2 m, line of sight | |
 | 5m-los | 5 m, line of sight | |
 | 10m-los | 10 m, line of sight | |
-| 2m-wall | about 2 m, phone on the other side of an interior wall | wall material and distances to the wall not reported by the operator |
-| 5m-wall | about 5 m, through the same wall | wall material not reported. Median RSSI -91 dBm. A 15 s scan right after the run heard the phone at -89 to -97 dBm with 26 reports (73 in 20 s at close range), so advertisements were being lost. First condition with failures away from the epoch boundary: one scan miss at 33 s and three consecutive `discover: Not connected` at 13-18 s into the minute |
+| 2m-wall | about 2 m, phone on the other side of an interior brick wall | material reported by the operator after the runs; wall thickness and each device's distance from the wall not recorded |
+| 5m-wall | about 5 m, through the same brick wall | Median RSSI -91 dBm. A 15 s scan right after the run heard the phone at -89 to -97 dBm with 26 reports (73 in 20 s at close range), so advertisements were being lost. First condition with failures away from the epoch boundary: one scan miss at 33 s and three consecutive `discover: Not connected` at 13-18 s into the minute |
 | void-2m-wall-not-placed | phone still beside the laptop, on USB | started as "2m-wall" before the phone had been moved; stopped by the operator after 15 runs and relabelled. Not a wall condition; not used |
 
 ## Failures cluster at the epoch boundary

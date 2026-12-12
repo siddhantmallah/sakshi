@@ -30,7 +30,8 @@ All measurements were taken on 12 December 2026 with one phone and one
 laptop. The phone was on a USB cable for the under-1 m runs and the attacks,
 and unplugged for the distance and wall series. Distances were measured by
 the operator with a tape (as instructed; not checked by the author of these
-notes), and the wall's material was not recorded.
+notes). The wall was interior brick; its thickness and each device's
+distance from it were not recorded.
 
 ---
 
@@ -154,10 +155,10 @@ minute boundary; "other" is everything else.
 | 2 m, line of sight | 28/30 (0.79–0.98) | −63 dBm | 1,860 ms | 1,960 ms | 120.0 ms (181 ms) | 0 | 2 | 0 |
 | 5 m, line of sight | 29/30 (0.83–0.99) | −59 dBm | 1,861 ms | 1,934 ms | 120.0 ms (217 ms) | 1 | 0 | 0 |
 | 10 m, line of sight | 22/30 (0.56–0.86) | −60 dBm | 1,860 ms | 2,035 ms | 120.1 ms (181 ms) | 4 | 4 | 0 |
-| 2 m, one interior wall | 26/30 (0.70–0.95) | −80.5 dBm | 1,861 ms | 3,045 ms | 120.2 ms (480 ms) | 1 | 2 | 1 |
+| 2 m, one interior brick wall | 26/30 (0.70–0.95) | −80.5 dBm | 1,861 ms | 3,045 ms | 120.2 ms (480 ms) | 1 | 2 | 1 |
 | 5 m, same wall | 23/30 (0.59–0.88) | −91 dBm | 2,041 ms | 2,343 ms | 120.4 ms (241 ms) | 1 | 1 | 5 |
 
-Up to 10 m in line of sight, and at 2 m through a wall, distance had no
+Up to 10 m in line of sight, and at 2 m through a brick wall, distance had no
 visible effect: the handshake time, the round trip and the failure causes
 were the same, and the confidence intervals overlap. RSSI did not fall
 monotonically with distance (−63 dBm at 1 and 2 m, −59 dBm at 5 m).
@@ -232,7 +233,7 @@ pooled).
 - **Secure distance.** No ranging exchange inside the handshake. Every
   encounter is UNRANGED.
 - **Range limits and other environments.** Line of sight was run to 10 m
-  and one wall to 5 m, in one building, with one phone and a laptop as the
+  and one brick wall to 5 m, in one building, with one phone and a laptop as the
   second device. Where the link actually stops (beyond 5 m behind a wall)
   was not found.
 - **Phone-to-phone.** Not run; needs a second phone.
@@ -343,7 +344,7 @@ one-byte fragment header. Under 1 m and line of sight, between a Windows
 laptop and an Android 17 phone, a classical handshake took a median of
 1,262 ms without hint round trips and 2,102 ms with five per side, and a
 hybrid one 3,575 ms (section 10.x, Table C). From 0.5 to 10 m in line of
-sight and at 2 m through a wall the classical handshake took a median of
+sight and at 2 m through a brick wall the classical handshake took a median of
 1.8 to 1.9 s and 22 to 29 of 30 runs succeeded, with no trend in distance;
 at 5 m behind the wall (−91 dBm) 23 of 30 succeeded and weak signal began
 to cause failures of its own (Table F). Most failures fell at the minute
@@ -487,8 +488,8 @@ measured.
   handshake's ranging key. Its Channel Sounding offers only security level
   1. Neither is integrated.
 - **Narrow real-radio evaluation.** One phone and one Windows laptop, 30
-  runs per condition, line of sight to 10 m and one wall to 5 m, in one
-  building; the wall material was not recorded. Other phones,
+  runs per condition, line of sight to 10 m and one interior brick wall to
+  5 m, in one building; the wall's thickness was not recorded. Other phones,
   phone-to-phone handshakes and the range limit were not measured. Battery
   cost was not measured.
 - **The relay is simulated.** The relay experiment delays messages in
@@ -516,7 +517,7 @@ measured.
 
 - Abstract, "Status of this version": a Kotlin Android app over the Rust
   core exists, uses real public anchors, and was evaluated over Bluetooth
-  against a laptop from 0.5 to 10 m and through a wall. Secure ranging is not integrated, and the
+  against a laptop from 0.5 to 10 m and through a brick wall. Secure ranging is not integrated, and the
   Tamarin model has not been run.
 - Section 4.2, step 5: "336-byte" → "368-byte"; step 4: add "and a hash of
   both X25519 keys".
@@ -585,7 +586,7 @@ measured.
 
 | Item | Why | How to measure |
 | --- | --- | --- |
-| Range limit (where handshakes stop) and other buildings, wall materials | 10 m behind the wall was not attempted | `eval/run_ble.sh 10m-wall` |
+| Range limit (where handshakes stop), other buildings, other wall materials (concrete, plasterboard) | 10 m behind the wall was not attempted | `eval/run_ble.sh 10m-wall` |
 | Battery drain per hour of scanning | needs an hour unplugged per mode; not started | `eval/run_battery.sh scan 60` and `idle 60` |
 | UWB / Channel Sounding ranging | not integrated; needs two capable phones | – |
 | Phone-to-phone handshake | needs a second phone | the app's Meet screen on both |
