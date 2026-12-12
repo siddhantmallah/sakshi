@@ -15,6 +15,8 @@ object Binding {
     const val PING: Byte = 0x01
     const val PONG: Byte = 0x02
     const val PINGS_DONE: Byte = 0x03
+    /** Client tells the server its negotiated ATT MTU (u16, big-endian). */
+    const val MTU: Byte = 0x04
     const val ABORT: Byte = 0x10
     const val OPENING: Byte = 0x20
     const val MAX_MESSAGE = 4096

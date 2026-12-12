@@ -49,9 +49,10 @@ Each GATT value (a write to RX or an indication on TX) is one fragment:
 `header` bit 7 is FIN (last fragment of a message); bits 0..6 are a
 fragment counter starting at 0 for each message. A receiver concatenates
 payloads until FIN and MUST reject a counter that is out of order. The
-sender chooses the payload size: at most ATT_MTU - 4 for indications; for
-writes the laptop peer uses 180 bytes and the Android server also accepts
-prepared (long) writes. A message is at most 4,096 bytes.
+sender chooses the payload size: a GATT value is at most min(ATT_MTU - 3,
+512) bytes including the header. The laptop peer writes 512-byte values
+(Windows falls back to a prepared, long write if the MTU is smaller), and the
+Android server accepts prepared writes. A message is at most 4,096 bytes.
 
 A message whose first byte is the wire version (0x02) is a SPEC 5.5
 protocol message. A message whose first byte is 0xA0 is a binding control
@@ -62,11 +63,13 @@ message:
 | `A0 01` + 8 bytes | PING: reply with PONG carrying the same 8 bytes |
 | `A0 02` + 8 bytes | PONG |
 | `A0 03` | PINGS_DONE: the responder finished its own round trips |
+| `A0 04` + u16 | MTU: the client's negotiated ATT_MTU, sent before Hello. Needed because Android's GATT server callback does not report an MTU that was exchanged before the app's server was attached to the link (seen on Android 17). The server also takes any received write of n bytes as proof of ATT_MTU >= n + 3, and never sends a value larger than min(ATT_MTU - 3, 512) |
 | `A0 10` + UTF-8 | ABORT with a reason |
 | `A0 20` + opening | Optional: the sender's opening, sent only if its owner chose to be named |
 
 ## Sequence
 
+    A: write   MTU
     A: write   Hello_A
     B: indicate Hello_B
     A: write   Head_A

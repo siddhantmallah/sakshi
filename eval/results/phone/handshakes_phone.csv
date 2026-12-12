@@ -1,0 +1,8 @@
+# device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU
+ts_utc_ms,role,ok,fail_stage,reason,handshake_ms,total_ms,mtu,proto_sent,proto_recv,gatt_sent,gatt_recv,values_sent,values_recv,hybrid,rtt_min_us,rtt_median_us,rtts_us
+1797071536044,B,false,hello,Timed out waiting for 30000 ms,0.0,30168.9,23,0,0,34,0,2,0,true,,,
+1797072120057,B,false,hello,Timed out waiting for 30000 ms,0.0,30159.0,23,0,0,34,0,2,0,true,,,
+1797072448774,B,false,hello,Timed out waiting for 30000 ms,0.0,30293.2,23,0,0,34,0,2,0,true,,,
+1797072599687,B,true,done,,11274.6,12850.1,23,1534,230,1729,343,93,13,true,118355,121109,118355;120859;121109;121782;181135
+1797072623272,B,true,done,,12416.8,13996.0,23,1534,230,1729,343,93,13,true,177510,179806,177510;179676;179806;180157;182550
+1797072661956,B,true,done,,13798.7,15778.6,23,1534,230,1729,343,93,13,true,113105,178456,113105;121181;178456;187861;239481

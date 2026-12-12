@@ -1,0 +1,16 @@
+ts_utc_ms,label,run,attack,delay_ms,mode,k,ok,fail_stage,reason,scan_ms,connect_ms,handshake_ms,total_ms,proto_sent,proto_recv,gatt_sent,gatt_recv,writes,indications,rtt_min_us,rtt_median_us,phone_address,rssi,chain_len
+1797072256904,smoke,0,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },4689.2,13061.2,129.0,18107.3,106,0,107,0,1,0,,,6C:DC:D7:09:34:48,-55,1
+1797072276609,smoke,1,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },5941.8,12740.0,193.6,19665.1,106,0,107,0,1,0,,,6C:DC:D7:09:34:48,-56,1
+1797072299328,smoke,2,None,0,classical,5,false,connect,connect: Not connected,4290.5,12350.5,0.0,16641.0,0,0,0,0,0,0,,,6C:DC:D7:09:34:48,-57,1
+1797072350000,smoke,0,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },4625.2,9788.6,120.3,14793.0,106,0,107,0,1,0,,,5C:9E:F7:5B:12:8B,-72,1
+1797072425234,smoke,0,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },4079.5,4512.1,121.7,8754.0,106,0,107,0,1,0,,,75:ED:CF:FD:CF:70,-57,1
+1797072435514,smoke,1,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },4052.6,5601.9,120.0,10143.7,106,0,107,0,1,0,,,75:ED:CF:FD:CF:70,-56,1
+1797072447213,smoke,2,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },4196.6,9055.7,182.3,13543.1,106,0,107,0,1,0,,,75:ED:CF:FD:CF:70,-56,1
+1797072476968,smoke,0,None,0,classical,5,false,hello,write: Error { code: HRESULT(0x80650001); message: "The attribute handle given was not valid on this server." },4397.5,8917.7,120.9,14072.8,106,0,107,0,1,0,,,75:ED:CF:FD:CF:70,-56,1
+1797072577182,smoke,0,None,0,classical,5,true,done,,4081.0,5744.1,11290.7,21306.7,230,1534,343,1729,13,93,114428,124708,5E:92:FB:32:13:56,-55,2
+1797072600065,smoke,1,None,0,classical,5,true,done,,4094.9,5280.0,12512.4,23193.1,230,1534,343,1729,13,93,126106,151077,5D:CF:7D:B8:93:36,-55,3
+1797072626056,smoke,2,None,0,classical,5,true,done,,4330.1,15954.3,13803.4,34160.9,230,1534,343,1729,13,93,114647,123802,5D:CF:7D:B8:93:36,-55,4
+1797072691391,smoke,0,None,0,classical,5,true,done,,4133.4,6675.2,14093.4,25710.7,230,1534,343,1729,13,93,127775,298724,45:DE:A0:52:4B:54,-48,5
+1797072874852,smoke2,0,None,0,classical,5,true,done,,4076.5,5244.7,1862.7,11306.4,230,222,348,338,14,14,118531,122421,67:68:79:FA:6B:A5,-50,6
+1797072887891,smoke2,1,None,0,classical,5,true,done,,4109.5,4772.2,1861.7,10776.2,230,222,348,338,14,14,119999,120231,67:68:79:FA:6B:A5,-55,7
+1797072900204,smoke2,2,None,0,classical,5,true,done,,4073.7,4494.4,1860.9,10451.6,230,222,348,338,14,14,117725,121904,70:1A:16:F2:95:3D,-55,8

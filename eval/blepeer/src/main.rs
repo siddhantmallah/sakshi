@@ -36,8 +36,11 @@ const CTRL: u8 = 0xA0;
 const PING: u8 = 0x01;
 const PONG: u8 = 0x02;
 const PINGS_DONE: u8 = 0x03;
+const MTU: u8 = 0x04;
 const ABORT: u8 = 0x10;
-const WRITE_PAYLOAD: usize = 180;
+/// 512-byte GATT values (the largest attribute value) minus the header.
+/// If the link MTU is smaller, Windows performs a long (prepared) write.
+const WRITE_PAYLOAD: usize = 511;
 
 type Res<T> = Result<T, String>;
 type Notes = Pin<Box<dyn futures::Stream<Item = btleplug::api::ValueNotification> + Send>>;
@@ -79,6 +82,7 @@ struct Link {
     next_seq: u8,
     c: Counters,
     delay: Duration,
+    mtu: u16,
 }
 
 impl Link {
@@ -201,7 +205,7 @@ async fn find_phone(c: &Adapter, secs: u64) -> Res<(Peripheral, String, i16)> {
     best.ok_or_else(|| format!("no Sakshi device found in {secs} s"))
 }
 
-async fn open_link(p: Peripheral, delay: Duration) -> Res<Link> {
+async fn open_link(p: Peripheral, delay: Duration, mtu: u16) -> Res<Link> {
     if !p.is_connected().await.unwrap_or(false) {
         p.connect().await.map_err(|e| format!("connect: {e}"))?;
     }
@@ -211,7 +215,7 @@ async fn open_link(p: Peripheral, delay: Duration) -> Res<Link> {
     let tx = chars.iter().find(|c| c.uuid == TX).cloned().ok_or("TX characteristic missing")?;
     let notes = p.notifications().await.map_err(|e| e.to_string())?;
     p.subscribe(&tx).await.map_err(|e| format!("subscribe: {e}"))?;
-    Ok(Link { p, rx, notes, buf: vec![], next_seq: 0, c: Counters::default(), delay })
+    Ok(Link { p, rx, notes, buf: vec![], next_seq: 0, c: Counters::default(), delay, mtu })
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -247,6 +251,9 @@ async fn handshake(
     let mut rtts = vec![];
     let t = Instant::now();
     let r: Res<()> = async {
+        // Declare the MTU (docs/ble-binding.md): btleplug does not expose it;
+        // the phone's Bluetooth log shows Windows negotiating 517.
+        link.send(&[CTRL, MTU, (link.mtu >> 8) as u8, link.mtu as u8]).await?;
         let mut epoch = now_epoch();
         if attack == Attack::WrongEpoch {
             epoch -= 2;
@@ -361,6 +368,7 @@ async fn cmd_run(args: &[String]) -> Res<()> {
         a => return Err(format!("unknown attack {a}")),
     };
     let link_delay = if attack == Attack::RelayDelay { delay } else { Duration::ZERO };
+    let mtu: u16 = arg(args, "--mtu").unwrap_or("517").parse().map_err(|e| format!("{e}"))?;
     let state_path = arg(args, "--state").unwrap_or("pc-state.bin");
     let mut dev = match std::fs::read(state_path) {
         Ok(b) => decode_state(&b).map_err(|e| format!("{state_path}: {e:?}"))?.device,
@@ -383,7 +391,7 @@ async fn cmd_run(args: &[String]) -> Res<()> {
             Ok((p, addr, rssi)) => {
                 let scan_ms = t0.elapsed().as_secs_f64() * 1e3;
                 let tc = Instant::now();
-                match open_link(p.clone(), link_delay).await {
+                match open_link(p.clone(), link_delay, mtu).await {
                     Err(e) => (scan_ms, tc.elapsed().as_secs_f64() * 1e3, Outcome { ok: false, stage: "connect", reason: e, handshake_ms: 0.0, rtts: vec![], captured: vec![] }, Counters::default(), addr, rssi),
                     Ok(mut link) => {
                         let connect_ms = tc.elapsed().as_secs_f64() * 1e3;
@@ -393,7 +401,7 @@ async fn cmd_run(args: &[String]) -> Res<()> {
                             replay = o.captured.clone();
                             let _ = p.disconnect().await;
                             tokio::time::sleep(Duration::from_secs(2)).await;
-                            link = match open_link(p.clone(), link_delay).await {
+                            link = match open_link(p.clone(), link_delay, mtu).await {
                                 Ok(l) => l,
                                 Err(e) => return Err(format!("reconnect for replay: {e}")),
                             };

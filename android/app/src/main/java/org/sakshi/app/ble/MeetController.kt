@@ -85,10 +85,13 @@ class MeetController(
 
     private var server: BluetoothGattServer? = null
     private var txChar: BluetoothGattCharacteristic? = null
-    private var advSet: AdvertisingSet? = null
+    /** Every advertising set this controller started and has not stopped. */
+    private val advCallbacks = mutableListOf<AdvertisingSetCallback>()
     private var advJob: Job? = null
-    private var peer: BluetoothDevice? = null
+    /** The device whose Hello started the current responder session. */
+    @Volatile private var peer: BluetoothDevice? = null
     private var peerMtu = 23
+    private val mtus = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private var inbox = Channel<ByteArray>(Channel.UNLIMITED)
     private var reasm = Binding.Reassembler()
     private val preparedBuf = ByteArrayOutputStream()
@@ -98,30 +101,25 @@ class MeetController(
 
     private val serverCb = object : BluetoothGattServerCallback() {
         override fun onConnectionStateChange(d: BluetoothDevice, status: Int, newState: Int) {
+            // Connections are not refused here: a phone may report several
+            // links (other apps, a host's second address), and cancelling one
+            // detaches this app's GATT server from it. The session is bound
+            // instead to the first device that writes (see onValue).
             scope.launch {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    if (peer != null && peer != d || busy.value && peer == null) {
-                        note("refused a second connection while busy")
-                        server?.cancelConnection(d)
-                        return@launch
+                    note("link up")
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    mtus.remove(d.address)
+                    if (d == peer) {
+                        inbox.close()
+                        note("peer disconnected")
                     }
-                    peer = d
-                    peerMtu = 23
-                    inbox = Channel(Channel.UNLIMITED)
-                    sentAck = Channel(Channel.CONFLATED)
-                    reasm = Binding.Reassembler()
-                    stats = AirStats()
-                    note("peer connected")
-                    respJob = scope.launch { respond(d) }
-                } else if (newState == BluetoothProfile.STATE_DISCONNECTED && d == peer) {
-                    peer = null
-                    inbox.close()
-                    note("peer disconnected")
                 }
             }
         }
 
         override fun onMtuChanged(d: BluetoothDevice, mtu: Int) {
+            mtus[d.address] = mtu
             scope.launch { if (d == peer) peerMtu = mtu }
         }
 
@@ -129,20 +127,20 @@ class MeetController(
             d: BluetoothDevice, requestId: Int, c: BluetoothGattCharacteristic,
             preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray,
         ) {
-            val ok = c.uuid == Binding.RX && d == peer
+            val ok = c.uuid == Binding.RX
             if (responseNeeded) server?.sendResponse(d, requestId, if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, offset, value)
             if (!ok) return
             if (preparedWrite) {
                 synchronized(preparedBuf) { preparedBuf.write(value) }
                 return
             }
-            scope.launch { onValue(value) }
+            scope.launch { onValue(d, value) }
         }
 
         override fun onExecuteWrite(d: BluetoothDevice, requestId: Int, execute: Boolean) {
             server?.sendResponse(d, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
             val v = synchronized(preparedBuf) { preparedBuf.toByteArray().also { preparedBuf.reset() } }
-            if (execute && v.isNotEmpty()) scope.launch { onValue(v) }
+            if (execute && v.isNotEmpty()) scope.launch { onValue(d, v) }
         }
 
         override fun onDescriptorWriteRequest(
@@ -157,7 +155,26 @@ class MeetController(
         }
     }
 
-    private fun onValue(v: ByteArray) {
+    /** Runs on [scope]'s single thread. Starts a session on a first write. */
+    private fun onValue(d: BluetoothDevice, v: ByteArray) {
+        if (peer == null) {
+            if (busy.value) return note("ignored a write while busy as initiator")
+            peer = d
+            peerMtu = mtus[d.address] ?: 23
+            inbox = Channel(Channel.UNLIMITED)
+            sentAck = Channel(Channel.CONFLATED)
+            reasm = Binding.Reassembler()
+            stats = AirStats()
+            busy.value = true
+            note("peer started a handshake")
+            respJob = scope.launch { respond(d) }
+        } else if (d != peer) {
+            return note("ignored a write from a second device during a handshake")
+        }
+        // The server API never reports the MTU when the client negotiated it
+        // before this app's server saw the link; a write of n bytes proves
+        // ATT_MTU >= n + 3. The client also declares it (control MTU).
+        peerMtu = maxOf(peerMtu, minOf(v.size + 3, 517))
         stats.gattRecv += v.size
         stats.valuesRecv++
         try {
@@ -174,7 +191,8 @@ class MeetController(
     /** Indicate one message to the connected client, fragment by fragment. */
     private suspend fun indicate(d: BluetoothDevice, msg: ByteArray) {
         if (Binding.isProtocol(msg)) stats.protoSent += msg.size
-        for (frag in Binding.fragments(msg, peerMtu - 3)) {
+        // A GATT value is at most 512 bytes even when ATT_MTU - 3 is larger.
+        for (frag in Binding.fragments(msg, minOf(peerMtu - 3, 512))) {
             val st = server!!.notifyCharacteristicChanged(d, txChar!!, true, frag)
             check(st == BluetoothStatusCodes.SUCCESS) { "indicate failed: $st" }
             val ack = withTimeout(5_000) { sentAck.receive() }
@@ -192,6 +210,8 @@ class MeetController(
                 Binding.isCtrl(m, Binding.PING) -> indicate(d, Binding.ctrl(Binding.PONG, m.copyOfRange(2, m.size)))
                 Binding.isCtrl(m, Binding.ABORT) -> error("peer aborted: ${String(m, 2, m.size - 2)}")
                 Binding.isCtrl(m, Binding.OPENING) -> pendingOpening = m.copyOfRange(2, m.size)
+                Binding.isCtrl(m, Binding.MTU) && m.size == 4 ->
+                    peerMtu = maxOf(peerMtu, (((m[2].toInt() and 0xff) shl 8) or (m[3].toInt() and 0xff)).coerceIn(23, 517))
                 Binding.isProtocol(m) -> return m
                 else -> error("unexpected message type")
             }
@@ -260,9 +280,9 @@ class MeetController(
             lastResult.value = "Handshake failed at $stage: $reason"
             note("responder failed at $stage: $reason")
         } finally {
+            // Release the session; the initiator closes the link itself.
+            if (peer == d) peer = null
             busy.value = false
-            delay(1_000)
-            if (peer == d) server?.cancelConnection(d)
         }
     }
 
@@ -300,8 +320,14 @@ class MeetController(
         txChar = tx
         discoverable.value = true
         advJob = scope.launch {
-            // A fresh token every epoch; restart advertising with it.
+            // A fresh token every epoch; restart advertising with it. Never
+            // while a peer is connected: Android (GATT server isolation) ties
+            // the server to the advertising set the peer connected through,
+            // and stopping that set detaches the server from the live
+            // connection, so the peer's next write fails with "invalid
+            // handle" (seen on the SM-S948B, Android 17).
             while (isActive) {
+                while (peer != null && isActive) delay(200)
                 advertise()
                 val ms = 60_000 - System.currentTimeMillis() % 60_000
                 delay(ms + 50)
@@ -310,10 +336,20 @@ class MeetController(
         note("discoverable: advertising and accepting handshakes")
     }
 
+    @Synchronized
+    private fun stopAllAdvertising() {
+        val adv = bt.adapter.bluetoothLeAdvertiser ?: return
+        // Android tracks advertising sets by callback object: one callback per
+        // set, and stop every earlier set before starting the next, so an old
+        // token never stays on the air (found on the SM-S948B: 4 sets at once).
+        advCallbacks.forEach { bestEffort { adv.stopAdvertisingSet(it) } }
+        advCallbacks.clear()
+    }
+
+    @Synchronized
     private fun advertise() {
         val adv = bt.adapter.bluetoothLeAdvertiser ?: return note("no LE advertiser")
-        advSet?.let { adv.stopAdvertisingSet(advCb) }
-        advSet = null
+        stopAllAdvertising()
         val token = ByteArray(8).also(rng::nextBytes)
         val params = AdvertisingSetParameters.Builder()
             .setLegacyMode(true).setConnectable(true).setScannable(true)
@@ -324,19 +360,18 @@ class MeetController(
             .addServiceUuid(ParcelUuid(Binding.SERVICE)).build()
         val resp = AdvertiseData.Builder().setIncludeDeviceName(false)
             .addServiceData(ParcelUuid(Binding.SERVICE), token).build()
-        adv.startAdvertisingSet(params, data, resp, null, null, advCb)
-    }
-
-    private val advCb = object : AdvertisingSetCallback() {
-        override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
-            if (status == ADVERTISE_SUCCESS) advSet = set else note("advertising failed: $status")
+        val cb = object : AdvertisingSetCallback() {
+            override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
+                if (status != ADVERTISE_SUCCESS) note("advertising failed: $status")
+            }
         }
+        advCallbacks += cb
+        adv.startAdvertisingSet(params, data, resp, null, null, cb)
     }
 
     fun stopDiscoverable() {
         advJob?.cancel()
-        bt.adapter.bluetoothLeAdvertiser?.stopAdvertisingSet(advCb)
-        advSet = null
+        stopAllAdvertising()
         peer?.let { server?.cancelConnection(it) }
         server?.close()
         server = null
@@ -430,7 +465,7 @@ class MeetController(
 
             suspend fun send(msg: ByteArray) {
                 if (Binding.isProtocol(msg)) st.protoSent += msg.size
-                for (f in Binding.fragments(msg, mtu - 3)) {
+                for (f in Binding.fragments(msg, minOf(mtu - 3, 512))) {
                     writeDone = CompletableDeferred()
                     val r = gatt.writeCharacteristic(rx, f, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
                     check(r == BluetoothStatusCodes.SUCCESS) { "write failed: $r" }
@@ -451,6 +486,7 @@ class MeetController(
 
             stage = "hello"
             tHello = SystemClock.elapsedRealtimeNanos()
+            send(Binding.ctrl(Binding.MTU, byteArrayOf((mtu shr 8).toByte(), mtu.toByte())))
             send(dev.beginInitiator(nowEpoch()))
             val m2 = next()
             stage = "head"

@@ -10,6 +10,6 @@ common=(--out results/ble-runs.csv --rtt-out results/ble-rtt.csv --state results
 $B run --n "$N" --label attack-replay      --attack replay      "${common[@]}"
 $B run --n "$N" --label attack-wrong-epoch --attack wrong-epoch "${common[@]}"
 $B run --n "$N" --label attack-tamper-head --attack tamper-head "${common[@]}"
-for d in 50 200 1000; do
+for d in 50 500; do
   $B run --n "$N" --label "attack-relay-delay-$d" --attack relay-delay --delay-ms "$d" "${common[@]}"
 done
