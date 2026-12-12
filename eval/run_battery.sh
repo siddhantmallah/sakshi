@@ -5,6 +5,7 @@
 # Afterwards, plug in and:  eval/run_battery.sh pull
 # Uses wireless debugging if you want to start it without a cable.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1  # Git Bash: do not rewrite /data/... phone paths
 cd "$(dirname "$0")"
 case "${1:?scan|idle|meet|pull}" in
   pull) mkdir -p results/phone && adb pull /sdcard/Android/data/org.sakshi.app/files/eval/. results/phone/ ;;

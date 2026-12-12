@@ -51,6 +51,57 @@
 | proof_decode_verify | classical | 500 | 0.177 | 0.200 | 0.218 | 0.582 |
 | proof_decode_verify | hybrid | 100 | 0.512 | 0.570 | 0.595 | 0.606 |
 
+### Crypto core timings: `bench-phone-SM-S948B-2026-12-12T103300Z.csv`
+
+> device=SM-S948B soc=SM8850 android=17 build=CP4A.261205.008.S948BXXU6ZZKU battery_level=87 usb_powered=true batt_temp_decic=357 date=2026-12-12T103300Z script=eval/run_bench.sh cmd='adb shell /data/local/tmp/sakshi bench --iters 500' note='runs as shell user, not inside the app process'  
+
+| Operation | Mode | n | median ms | p95 ms | p99 ms | max ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| handshake_both | classical | 500 | 0.265 | 0.630 | 0.701 | 0.864 |
+| handshake_both | hybrid | 100 | 0.987 | 1.379 | 1.560 | 1.989 |
+| handshake_initiator | classical | 500 | 0.132 | 0.314 | 0.352 | 0.453 |
+| handshake_initiator | hybrid | 100 | 0.500 | 0.741 | 1.090 | 1.144 |
+| handshake_responder | classical | 500 | 0.134 | 0.315 | 0.351 | 0.424 |
+| handshake_responder | hybrid | 100 | 0.468 | 0.779 | 0.846 | 0.877 |
+| proof_build_encode | classical | 500 | 0.066 | 0.066 | 0.072 | 0.078 |
+| proof_build_encode | hybrid | 100 | 1.008 | 1.021 | 1.032 | 1.044 |
+| proof_decode_verify | classical | 500 | 0.148 | 0.152 | 0.156 | 0.171 |
+| proof_decode_verify | hybrid | 100 | 0.426 | 0.432 | 0.443 | 0.489 |
+
+### Crypto core timings: `bench-phone-SM-S948B-2026-12-12T103324Z.csv`
+
+> device=SM-S948B soc=SM8850 android=17 build=CP4A.261205.008.S948BXXU6ZZKU battery_level=87 usb_powered=true batt_temp_decic=356 date=2026-12-12T103324Z script=eval/run_bench.sh cmd='adb shell /data/local/tmp/sakshi bench --iters 500' note='runs as shell user, not inside the app process'  
+
+| Operation | Mode | n | median ms | p95 ms | p99 ms | max ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| handshake_both | classical | 500 | 0.256 | 0.631 | 0.829 | 1.355 |
+| handshake_both | hybrid | 100 | 0.928 | 1.188 | 1.487 | 1.586 |
+| handshake_initiator | classical | 500 | 0.125 | 0.315 | 0.424 | 0.648 |
+| handshake_initiator | hybrid | 100 | 0.444 | 0.699 | 0.798 | 0.836 |
+| handshake_responder | classical | 500 | 0.131 | 0.316 | 0.405 | 0.707 |
+| handshake_responder | hybrid | 100 | 0.450 | 0.715 | 0.771 | 0.787 |
+| proof_build_encode | classical | 500 | 0.063 | 0.063 | 0.069 | 0.078 |
+| proof_build_encode | hybrid | 100 | 1.387 | 1.401 | 1.433 | 1.454 |
+| proof_decode_verify | classical | 500 | 0.141 | 0.142 | 0.151 | 0.158 |
+| proof_decode_verify | hybrid | 100 | 0.405 | 0.412 | 0.417 | 0.419 |
+
+### Crypto core timings: `bench-phone-SM-S948B-2026-12-12T103350Z.csv`
+
+> device=SM-S948B soc=SM8850 android=17 build=CP4A.261205.008.S948BXXU6ZZKU battery_level=87 usb_powered=true batt_temp_decic=353 date=2026-12-12T103350Z script=eval/run_bench.sh cmd='adb shell /data/local/tmp/sakshi bench --iters 500' note='runs as shell user, not inside the app process'  
+
+| Operation | Mode | n | median ms | p95 ms | p99 ms | max ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| handshake_both | classical | 500 | 0.234 | 0.666 | 0.833 | 1.033 |
+| handshake_both | hybrid | 100 | 0.920 | 1.285 | 1.406 | 1.723 |
+| handshake_initiator | classical | 500 | 0.116 | 0.335 | 0.488 | 0.523 |
+| handshake_initiator | hybrid | 100 | 0.440 | 0.691 | 0.902 | 0.969 |
+| handshake_responder | classical | 500 | 0.117 | 0.331 | 0.427 | 0.529 |
+| handshake_responder | hybrid | 100 | 0.449 | 0.730 | 0.871 | 0.994 |
+| proof_build_encode | classical | 500 | 0.063 | 0.063 | 0.068 | 0.071 |
+| proof_build_encode | hybrid | 100 | 0.831 | 0.850 | 0.971 | 1.021 |
+| proof_decode_verify | classical | 500 | 0.141 | 0.142 | 0.150 | 0.153 |
+| proof_decode_verify | hybrid | 100 | 0.406 | 0.418 | 0.546 | 0.623 |
+
 ### Real anchors end to end (`anchors_e2e.csv`)
 
 > cpu=Intel64 Family 6 Model 189 Stepping 1, GenuineIntel os=Windows-10-10.0.26300-SP0 script=eval/anchor_e2e.py  
