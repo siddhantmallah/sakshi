@@ -7,15 +7,56 @@ chain heads, then both parties sign the transcript, which includes
 
 ## Status: written, not yet run
 
-Tamarin could not be installed in the environment where this was written (the
-sandbox cannot reach GitHub releases or Hackage). So the file has not been
-parsed or proved by the tool. Treat every statement below as a hypothesis to
-confirm. Run it with Tamarin 1.8 or later and Maude 3:
+The model has never been parsed or proved by the tool. First environment: a
+sandbox that could not reach GitHub releases or Hackage. Second environment
+(2026-12-12, Windows 11 laptop): Tamarin and Maude are not installed and
+there is no WSL, and Tamarin has no native Windows build. Treat every
+statement below as a hypothesis to confirm.
 
-    tamarin-prover --prove sakshi_handshake.spthy
+### Exact install and run steps (Windows 11)
 
-Expect to fix syntax errors or help the prover with a helper lemma before the
-first full run.
+1. In an **administrator** PowerShell, install WSL with Ubuntu, then reboot:
+
+       wsl --install -d Ubuntu-24.04
+
+2. Open "Ubuntu 24.04" from the Start menu, create the Linux user, then:
+
+       sudo apt update && sudo apt install -y build-essential curl git graphviz
+       /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+       echo 'eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"' >> ~/.bashrc
+       eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+       brew install tamarin-prover/tap/tamarin-prover   # also installs Maude
+       tamarin-prover --version                          # expect 1.10 or later
+       maude --version                                   # expect 3.x
+
+3. Run the model (the Windows folder is visible under /mnt/c):
+
+       cd /mnt/c/Users/Siddhant/Documents/Sakshi/Research/sakshi-v1/sakshi/tamarin
+       tamarin-prover --prove sakshi_handshake.spthy 2>&1 | tee prove-$(date +%F).log
+
+   The summary at the end of the log lists each lemma as `verified`,
+   `falsified` or `analysis incomplete`. Record the Tamarin and Maude
+   versions, the date and that log next to any claim in the paper.
+
+4. For an interactive view: `tamarin-prover interactive .` and open
+   http://127.0.0.1:3001 in a browser.
+
+### What to expect (static reading, NOT a result)
+
+- `head_secret_if_channel_unmodified` may be **falsified**, and if so the
+  lemma, not the model, is too strong. `!Head(A, hd)` is persistent, as a
+  real chain head is until the chain grows, so A can send the same `hd` in a
+  second session to the adversary acting as an honest-looking peer. The
+  adversary then knows `hd` without corrupting anyone, while the first
+  session's guard (same `xa`, `xb` on both sides) still holds. A correct
+  statement scopes secrecy to heads that are used in no session with an
+  adversary-controlled peer, or uses one head per session. Decide after
+  seeing Tamarin's counterexample.
+- `channel_agreement` is new with wire version 2 and should be verified; it
+  is the formal counterpart of the Rust test
+  `substituted_x25519_keys_break_the_handshake`.
+- Agreement lemmas may need a helper (source) lemma for the `In` facts of
+  the sealed heads if Tamarin reports partial deconstructions.
 
 ## Lemmas and what is expected
 
