@@ -184,6 +184,9 @@ def phone_handshakes():
 
 
 def battery():
+    """Drain is computed only over the longest run of consecutive samples that
+    were all unplugged (plugged = 0) with the screen off: USB charging or a lit
+    screen would swamp the radio's cost."""
     for path in sorted(glob.glob(os.path.join(RES, "**", "battery_phone.csv"), recursive=True)):
         meta, rs = rows(path)
         print(f"\n### Battery: `{os.path.relpath(path, RES)}`\n")
@@ -191,16 +194,33 @@ def battery():
             print(f"> {m.strip()[1:].strip()}  ")
         g = defaultdict(list)
         for r in rs:
+            if r["run"].startswith("smoketest"):  # 1-minute checks of the logger
+                continue
             g[(r["run"], r["mode"])].append(r)
-        print("\n| Run | Mode | minutes | unplugged throughout | charge used mAh | mAh per hour | level % start→end |")
-        print("| --- | --- | --- | --- | --- | --- | --- |")
+        print("\n| Run | Mode | samples | unplugged | screen on | longest unplugged screen-off stretch, min | "
+              "charge used in it, mAh | mAh per hour | mean temp °C |")
+        print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for (run, mode), rr in g.items():
-            a, b = rr[0], rr[-1]
-            mins = (int(b["elapsed_s"]) - int(a["elapsed_s"])) / 60
-            unplugged = all(r["plugged"] == "0" for r in rr)
-            used = (int(a["charge_counter_uah"]) - int(b["charge_counter_uah"])) / 1000
-            per_h = used / (mins / 60) if mins > 0 else float("nan")
-            print(f"| {run} | {mode} | {mins:.0f} | {unplugged} | {used:.1f} | {per_h:.1f} | {a['level_pct']}→{b['level_pct']} |")
+            best, cur = [], []
+            for r in rr:
+                if r["plugged"] == "0" and r["screen_on"] == "false":
+                    cur.append(r)
+                    if len(cur) > len(best):
+                        best = list(cur)
+                else:
+                    cur = []
+            unpl = sum(r["plugged"] == "0" for r in rr)
+            scr = sum(r["screen_on"] == "true" for r in rr)
+            if len(best) >= 2:
+                mins = (int(best[-1]["ts_utc_ms"]) - int(best[0]["ts_utc_ms"])) / 60000
+                used = (int(best[0]["charge_counter_uah"]) - int(best[-1]["charge_counter_uah"])) / 1000
+                temp = st.mean(int(r["temp_decic"]) for r in best) / 10
+                print(f"| {run} | {mode} | {len(rr)} | {unpl} | {scr} | {mins:.1f} | {used:.0f} | "
+                      f"{used / (mins / 60):.0f} | {temp:.1f} |")
+            else:
+                print(f"| {run} | {mode} | {len(rr)} | {unpl} | {scr} | none | – | – | – |")
+        print("\nThe charge counter moves in 5,000 µAh steps on the SM-S948B, so a stretch "
+              "needs to be long for the per-hour figure to mean anything.")
 
 
 def adverts():
