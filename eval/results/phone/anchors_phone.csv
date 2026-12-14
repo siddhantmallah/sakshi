@@ -2,3 +2,15 @@
 ts_utc_ms,kind,ok,latency_ms,detail
 1797071505931,drand_fetch,true,1389,round 34756046 age 3s
 1797074981835,ots_submit,true,4003,2 calendars
+1797077298193,ots_submit,true,4188,2 calendars
+1797083142049,drand_fetch,true,1922,round 34759923 age 9s
+1797092236145,drand_fetch,true,1773,round 34762954 age 10s
+1797093925479,ots_submit,true,4152,2 calendars
+1797094073280,drand_fetch,true,2070,round 34763569 age 2s
+1797094387479,ots_submit,true,3971,2 calendars
+1797095361805,ots_submit,true,8455,2 calendars
+1797096102053,ots_submit,true,4096,2 calendars
+1797096730597,drand_fetch,true,1697,round 34764455 age 1s
+1797096731057,drand_fetch,true,1104,round 34764455 age 2s
+1797097152469,ots_submit,true,5230,2 calendars
+1797166538555,drand_fetch,true,1328,round 34787724 age 2s

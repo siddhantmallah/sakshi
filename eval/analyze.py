@@ -183,11 +183,37 @@ def phone_handshakes():
         print(f"- negotiated ATT MTU values seen: {', '.join(mtus)}")
 
 
+# Bluetooth was off or BLE-only (not full on) in these windows, from the
+# phone's own Bluetooth activity history (results/phone/bt-history-20261214.txt).
+# battery_phone.csv has no adapter-state column, so samples inside them are
+# excluded by hand; battery_phone_v2.csv logs the state itself.
+BT_NOT_ON_MS = [
+    # 2026-12-14 01:25:23 IST off via system UI; BLE-only from 01:55; on 08:02:16 IST
+    (1797191723120, 1797215536272),
+]
+
+
+def clean(r, mode):
+    """Usable for a drain figure: unplugged, screen off, Bluetooth fully on
+    and, in scan mode, the scan registered."""
+    if r["plugged"] != "0" or r["screen_on"] != "false":
+        return False
+    t = int(r["ts_utc_ms"])
+    if any(a <= t <= b for a, b in BT_NOT_ON_MS):
+        return False
+    if r.get("bt_state") is not None:
+        if r["bt_state"] != "12":
+            return False
+        if mode == "scan" and r["scanning"] != "true":
+            return False
+    return True
+
+
 def battery():
-    """Drain is computed only over the longest run of consecutive samples that
-    were all unplugged (plugged = 0) with the screen off: USB charging or a lit
-    screen would swamp the radio's cost."""
-    for path in sorted(glob.glob(os.path.join(RES, "**", "battery_phone.csv"), recursive=True)):
+    """Drain is computed only over the longest run of consecutive clean samples
+    (see clean()): USB charging or a lit screen would swamp the radio's cost,
+    and a scan run with Bluetooth off measures nothing."""
+    for path in sorted(glob.glob(os.path.join(RES, "**", "battery_phone*.csv"), recursive=True)):
         meta, rs = rows(path)
         print(f"\n### Battery: `{os.path.relpath(path, RES)}`\n")
         for m in meta:
@@ -197,13 +223,13 @@ def battery():
             if r["run"].startswith("smoketest"):  # 1-minute checks of the logger
                 continue
             g[(r["run"], r["mode"])].append(r)
-        print("\n| Run | Mode | samples | unplugged | screen on | longest unplugged screen-off stretch, min | "
+        print("\n| Run | Mode | samples | unplugged | screen on | longest clean stretch, min | "
               "charge used in it, mAh | mAh per hour | mean temp °C |")
         print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for (run, mode), rr in g.items():
             best, cur = [], []
             for r in rr:
-                if r["plugged"] == "0" and r["screen_on"] == "false":
+                if clean(r, mode):
                     cur.append(r)
                     if len(cur) > len(best):
                         best = list(cur)

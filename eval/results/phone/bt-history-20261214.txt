@@ -1,0 +1,37 @@
+# Bluetooth Activity History from adb shell dumpsys bluetooth_manager on SM-S948B, pulled 2026-12-14 08:0x IST (times IST). Device name and address omitted.
+Bluetooth Activity History:
+  TIMESTAMP          ACTION/STATE     DETAILS                                            
+  ------------------ ---------------- ---------------------------------------------------
+  12-12 03:05:17.192 EnableBle        APPLICATION_REQUEST (com.samsung.android.mcfserver)
+        +    0ms     BLE_TURNING_ON                                                      
+        + 2114ms     BLE_ON                                                              
+  12-12 09:13:40.208 Enable           APPLICATION_REQUEST (com.android.systemui)         
+        +    1ms     TURNING_ON                                                          
+        +  299ms     ON                                                                  
+  12-13 03:06:16.465 Disable          APPLICATION_REQUEST (com.android.systemui)         
+        +   14ms     TURNING_OFF                                                         
+        +  131ms     BLE_ON                                                              
+  12-13 03:06:19.079 DisableBle       APPLICATION_REQUEST (com.samsung.android.mcfserver)
+        +    0ms     BLE_TURNING_OFF                                                     
+        +  485ms     OFF                                                                 
+  12-13 03:36:19.501 EnableBle        APPLICATION_REQUEST (com.samsung.android.mcfserver)
+        +    0ms     BLE_TURNING_ON                                                      
+        + 2111ms     BLE_ON                                                              
+  12-13 09:30:00.865 Enable           APPLICATION_REQUEST (com.android.systemui)         
+        +    0ms     TURNING_ON                                                          
+        +  147ms     ON                                                                  
+  12-14 01:25:23.120 Disable          APPLICATION_REQUEST (com.android.systemui)         
+        +    3ms     TURNING_OFF                                                         
+        +  419ms     BLE_ON                                                              
+  12-14 01:25:23.617 DisableBle       APPLICATION_REQUEST (com.samsung.android.mcfds)    
+        +    0ms     BLE_TURNING_OFF                                                     
+        +  830ms     OFF                                                                 
+  12-14 01:55:25.905 EnableBle        APPLICATION_REQUEST (com.samsung.android.mcfserver)
+        +    0ms     BLE_TURNING_ON                                                      
+        +75891ms     BLE_ON                                                              
+  12-14 08:02:16.272 Enable           APPLICATION_REQUEST (com.android.systemui)         
+        +    0ms     TURNING_ON                                                          
+        +  146ms     ON
+
+# Scan statistics since the stack started at 01:55:25 list two apps only: [1/2] android, [2/2] com.google.android.gms.
+# org.sakshi.app is absent: it registered no scan after 01:55:25.

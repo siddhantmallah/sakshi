@@ -60,3 +60,21 @@ distance conditions) started between 2 s before and 9 s after a minute
 boundary, when the phone rotates its address. In 10m-los the run cadence
 (about 9.6 s, shortened after each failure) locked onto that phase, which is
 why that condition has 4 of each.
+
+## Battery attempts (12-14 Dec 2026): no clean hour yet
+
+Same phone, `EvalService` modes `idle` and `scan` (continuous LOW_LATENCY
+scan with a service-UUID filter, no wake lock). `eval/analyze.py` uses only
+the longest stretch of samples that were unplugged, screen off and (from the
+v2 log on) taken with Bluetooth fully on and the scan registered.
+
+| Run | What happened | Used |
+| --- | --- | --- |
+| battery-scan-20261212T1835Z | stopped after 7 min of a 60 min plan was believed done; phone plugged in for about half the samples, screen on in 59 of 60 | no |
+| battery-scan-20261213T1615Z | scan ran the full hour (Bluetooth stats: LOW_LATENCY, 3,600,006 ms, no suspend, 0 results), but the screen was on in 22 of 48 samples (lift-to-wake and double-tap-to-wake are on; screen timeout 10 min). Longest clean stretch 15.9 min, 35 mAh, about 132 mAh/h; with 5 mAh counter steps that is too coarse to report | no |
+| battery-plan-20261213T1739Z-1..6 | overnight, idle and scan alternating. Phone in use or on USB until 01:27. At 01:25:23 Bluetooth was switched off through the system UI; at 01:55:25 a Samsung service put it in BLE-only mode; it was back fully on only at 08:02:16 (`results/phone/bt-history-20261214.txt`). The Bluetooth scan statistics since 01:55 list no scan from the app, so steps 4 and 6 never scanned. The idle steps from 01:25 are a Bluetooth-off baseline, not the idle baseline wanted | no |
+
+The v1 log had no adapter-state column; `analyze.py` excludes the
+Bluetooth-off window by hand. `battery_phone_v2.csv` (from 14 Dec) logs
+the adapter state and whether the scan is registered, and the scan is
+re-registered if Bluetooth comes back on mid-run.

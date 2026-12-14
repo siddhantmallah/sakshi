@@ -587,7 +587,7 @@ measured.
 | Item | Why | How to measure |
 | --- | --- | --- |
 | Range limit (where handshakes stop), other buildings, other wall materials (concrete, plasterboard) | 10 m behind the wall was not attempted | `eval/run_ble.sh 10m-wall` |
-| Battery drain per hour of scanning | needs an hour unplugged per mode; not started | `eval/run_battery.sh scan 60` and `idle 60` |
+| Battery drain per hour of scanning | three attempts (12–14 Dec 2026), none gave a clean hour: the phone was plugged in or the screen was on for most of the first two, and in the overnight run Bluetooth was switched off at 01:25 through the system UI, so the scan steps never scanned (see `eval/results/conditions.md`) | `eval/run_battery.sh plan idle:60,scan:60,idle:60,scan:60` with Bluetooth on, phone unplugged and locked; the v2 log records the adapter state and whether the scan is registered |
 | UWB / Channel Sounding ranging | not integrated; needs two capable phones | – |
 | Phone-to-phone handshake | needs a second phone | the app's Meet screen on both |
 | Hybrid proof file with real hints | not run | `anchor_e2e.py` with `sakshi-dev new --hybrid` |

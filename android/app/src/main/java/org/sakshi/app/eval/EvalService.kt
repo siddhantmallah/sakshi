@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 import org.sakshi.app.SakshiApp
 import org.sakshi.app.ble.Binding
 import org.sakshi.app.ble.bestEffort
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -50,6 +52,7 @@ class EvalService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private val scanResults = AtomicLong(0)
+    private val scanning = AtomicBoolean(false)
     private var wake: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -57,6 +60,10 @@ class EvalService : Service() {
     private val scanCb = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             scanResults.incrementAndGet()
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            if (errorCode != SCAN_FAILED_ALREADY_STARTED) scanning.set(false)
         }
     }
 
@@ -110,34 +117,58 @@ class EvalService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sakshi:eval").apply { acquire(minutes * 60_000L + 60_000) }
         }
         scanResults.set(0)
+        scanning.set(false)
         when (mode) {
-            "scan" -> bt.adapter.bluetoothLeScanner?.startScan(
-                listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(Binding.SERVICE)).build()),
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
-                scanCb,
-            )
+            "scan" -> ensureScan(bt)
             "responder" -> app.meet.startDiscoverable()
             "meet" -> { app.meet.startDiscoverable(); app.meet.startScan() }
         }
         val t0 = System.currentTimeMillis()
         while (System.currentTimeMillis() - t0 < minutes * 60_000L) {
+            // Bluetooth can be switched off mid-run (quick settings, a bedtime
+            // routine); Android then drops the scan. Restart it when the
+            // adapter is back, and log the adapter state either way.
+            if (mode == "scan") ensureScan(bt)
             sample(app.log, run, mode, (System.currentTimeMillis() - t0) / 1000)
             delay(60_000L - (System.currentTimeMillis() - t0) % 60_000L)
         }
         sample(app.log, run, mode, (System.currentTimeMillis() - t0) / 1000)
         bestEffort { bt.adapter.bluetoothLeScanner?.stopScan(scanCb) }
+        scanning.set(false)
         bestEffort { app.meet.stopScan(); app.meet.stopDiscoverable() }
         wake?.let { if (it.isHeld) it.release() }
         wake = null
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun ensureScan(bt: BluetoothManager) {
+        if (bt.adapter.state != BluetoothAdapter.STATE_ON) {
+            scanning.set(false)
+            return
+        }
+        if (scanning.get()) return
+        val scanner = bt.adapter.bluetoothLeScanner ?: return
+        bestEffort { scanner.stopScan(scanCb) }  // clear a registration the stack may have dropped
+        bestEffort {
+            scanner.startScan(
+                listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(Binding.SERVICE)).build()),
+                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+                scanCb,
+            )
+            scanning.set(true)
+        }
     }
 
     private fun sample(log: EvalLog, run: String, mode: String, elapsed: Long) {
         val bm = getSystemService(BatteryManager::class.java)
         val st = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val pm = getSystemService(PowerManager::class.java)
+        val btState = runCatching { getSystemService(BluetoothManager::class.java).adapter.state }.getOrDefault(-1)
+        // v2 adds the adapter state (10 off, 12 on, 15 BLE-only) and whether
+        // this service's scan is registered.
         log.append(
-            "battery_phone.csv",
-            "ts_utc_ms,run,mode,elapsed_s,level_pct,charge_counter_uah,current_now_ua,voltage_mv,temp_decic,plugged,screen_on,scan_results",
+            "battery_phone_v2.csv",
+            "ts_utc_ms,run,mode,elapsed_s,level_pct,charge_counter_uah,current_now_ua,voltage_mv,temp_decic,plugged,screen_on,scan_results,bt_state,scanning",
             listOf(
                 System.currentTimeMillis(), run, mode, elapsed,
                 bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
@@ -146,7 +177,7 @@ class EvalService : Service() {
                 st?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1,
                 st?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1,
                 st?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) ?: -1,
-                pm.isInteractive, scanResults.get(),
+                pm.isInteractive, scanResults.get(), btState, scanning.get(),
             ).joinToString(","),
         )
     }
