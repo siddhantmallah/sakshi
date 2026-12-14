@@ -124,15 +124,26 @@ class EvalService : Service() {
             "meet" -> { app.meet.startDiscoverable(); app.meet.startScan() }
         }
         val t0 = System.currentTimeMillis()
-        while (System.currentTimeMillis() - t0 < minutes * 60_000L) {
-            // Bluetooth can be switched off mid-run (quick settings, a bedtime
-            // routine); Android then drops the scan. Restart it when the
-            // adapter is back, and log the adapter state either way.
-            if (mode == "scan") ensureScan(bt)
+        try {
+            while (System.currentTimeMillis() - t0 < minutes * 60_000L) {
+                // Bluetooth can be switched off mid-run (quick settings, a bedtime
+                // routine); Android then drops the scan. Restart it when the
+                // adapter is back, and log the adapter state either way.
+                if (mode == "scan") ensureScan(bt)
+                sample(app.log, run, mode, (System.currentTimeMillis() - t0) / 1000)
+                delay(60_000L - (System.currentTimeMillis() - t0) % 60_000L)
+            }
             sample(app.log, run, mode, (System.currentTimeMillis() - t0) / 1000)
-            delay(60_000L - (System.currentTimeMillis() - t0) % 60_000L)
+        } finally {
+            // Also runs when a new start command cancels this plan, so the
+            // next plan never inherits a running scan or wake lock.
+            stopStep(bt)
         }
-        sample(app.log, run, mode, (System.currentTimeMillis() - t0) / 1000)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stopStep(bt: BluetoothManager) {
+        val app = application as SakshiApp
         bestEffort { bt.adapter.bluetoothLeScanner?.stopScan(scanCb) }
         scanning.set(false)
         bestEffort { app.meet.stopScan(); app.meet.stopDiscoverable() }
