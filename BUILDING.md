@@ -33,7 +33,7 @@ On Windows, run everything below from Git Bash after `source ./env-windows.sh`.
 
 ## Core, CLI, tests
 
-    cargo test --workspace --release      # 45 tests
+    cargo test --workspace --release      # 54 tests
     cargo clippy --workspace --all-targets -- -D warnings
     cargo run --release                   # narrated demo with sizes
     cargo run --release -- verify PROOF.bin --anchors anchors.txt

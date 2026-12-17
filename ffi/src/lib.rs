@@ -11,7 +11,9 @@ use sakshi::chain::Entry;
 use sakshi::codec::{
     self, Attestation, DeviceState, Proof, ProofFile, ATT_BEACON, ATT_PUBLISHED_HEAD,
 };
+use sakshi::contact::{open_card, seal_card, ContactCard};
 use sakshi::crypto::Hash;
+use sakshi::witness::{self, WitnessRequest, WitnessResponse};
 use sakshi::encounter::{Device, Role};
 use sakshi::identity::EPOCH_SECS;
 use sakshi::proof::{verify_evidence, AnchorTable, Policy, PresenceProof};
@@ -64,6 +66,29 @@ pub struct RecordInfo {
     pub hybrid: bool,
     pub digest: Vec<u8>,
     pub size_bytes: u64,
+}
+
+#[derive(uniffi::Record)]
+pub struct ContactCardInfo {
+    pub record_index: u64,
+    pub name: String,
+    pub org: String,
+    pub contact: String,
+}
+
+#[derive(uniffi::Record)]
+pub struct WitnessRequestInfo {
+    pub record_index: u64,
+    pub epoch: u64,
+}
+
+#[derive(uniffi::Record)]
+pub struct WitnessAccepted {
+    pub record_index: u64,
+    /// The witness's long-term identity.
+    pub witness_id: Vec<u8>,
+    /// The opening, ready to store with the record.
+    pub opening: Vec<u8>,
 }
 
 #[derive(uniffi::Record)]
@@ -145,6 +170,16 @@ enum Session {
 struct Inner {
     state: DeviceState,
     session: Option<Session>,
+    /// The handshake that just finished, kept in memory only so the two
+    /// people can exchange contact cards over the same connection.
+    last: Option<LastSession>,
+}
+
+struct LastSession {
+    index: u64,
+    role: Role,
+    digest: Hash,
+    card_key: Hash,
 }
 
 /// One device: identity, presence chain, anchors and at most one handshake.
@@ -174,6 +209,7 @@ impl SakshiDevice {
             inner: Mutex::new(Inner {
                 state: DeviceState { device: d, attestations: vec![] },
                 session: None,
+                last: None,
             }),
         })
     }
@@ -182,7 +218,7 @@ impl SakshiDevice {
     #[uniffi::constructor]
     pub fn load(state: Vec<u8>) -> Result<Arc<Self>, SakshiError> {
         let state = codec::decode_state(&state).map_err(invalid)?;
-        Ok(Arc::new(SakshiDevice { inner: Mutex::new(Inner { state, session: None }) }))
+        Ok(Arc::new(SakshiDevice { inner: Mutex::new(Inner { state, session: None, last: None }) }))
     }
 
     /// Full state INCLUDING SECRET KEYS. The caller must encrypt it.
@@ -283,6 +319,7 @@ impl SakshiDevice {
         if g.session.is_some() {
             return Err(SakshiError::Busy);
         }
+        g.last = None;
         let (ini, hello) = Initiator::start(&g.state.device, now_epoch, &mut OsRng);
         g.session = Some(Session::Initiator(Box::new(ini)));
         Ok(hello)
@@ -294,6 +331,7 @@ impl SakshiDevice {
         if g.session.is_some() {
             return Err(SakshiError::Busy);
         }
+        g.last = None;
         g.session = Some(Session::Responder(Box::new(Responder::new())));
         Ok(())
     }
@@ -308,7 +346,7 @@ impl SakshiDevice {
         measured_rtt_ns: u64,
     ) -> Result<StepOutcome, SakshiError> {
         let mut g = self.lock();
-        let Inner { state, session } = &mut *g;
+        let Inner { state, session, last } = &mut *g;
         let mut ranger = Fixed(measured_rtt_ns);
         let res = match session.as_mut().ok_or(SakshiError::NoSession)? {
             Session::Initiator(i) => i.handle(&mut state.device, &msg, &mut ranger),
@@ -318,7 +356,18 @@ impl SakshiDevice {
         };
         match res {
             Ok(Step::Send(out)) => Ok(StepOutcome { send: Some(out), done: false, record_index: None }),
-            Ok(Step::Done { index, reply, .. }) => {
+            Ok(Step::Done { record, index, reply }) => {
+                let (role, key) = match session.as_ref() {
+                    Some(Session::Initiator(i)) => (Role::A, i.card_key()),
+                    Some(Session::Responder(r)) => (Role::B, r.card_key()),
+                    None => (Role::A, None),
+                };
+                *last = key.map(|card_key| LastSession {
+                    index: index as u64,
+                    role,
+                    digest: record.digest(),
+                    card_key,
+                });
                 *session = None;
                 Ok(StepOutcome { send: reply, done: true, record_index: Some(index as u64) })
             }
@@ -401,6 +450,74 @@ impl SakshiDevice {
             return Err(SakshiError::InvalidData { reason: "opening does not match the peer".into() });
         }
         Ok(o.lt_pub.to_vec())
+    }
+
+    // ---- contact cards (SPEC 5.7) ----
+
+    /// Index of the record made by the handshake that just finished, while
+    /// its card key is still held.
+    pub fn last_record_index(&self) -> Option<u64> {
+        self.lock().last.as_ref().map(|l| l.index)
+    }
+
+    /// Seal this device's contact card for the peer of the handshake that
+    /// just finished.
+    pub fn seal_my_card(&self, name: String, org: String, contact: String) -> Result<Vec<u8>, SakshiError> {
+        let g = self.lock();
+        let l = g.last.as_ref().ok_or(SakshiError::NoSession)?;
+        let card = ContactCard::new(&name, &org, &contact).map_err(invalid)?;
+        seal_card(&l.card_key, l.role, &l.digest, &card).map_err(invalid)
+    }
+
+    /// Open the peer's sealed card for the handshake that just finished.
+    pub fn open_peer_card(&self, sealed: Vec<u8>) -> Result<ContactCardInfo, SakshiError> {
+        let g = self.lock();
+        let l = g.last.as_ref().ok_or(SakshiError::NoSession)?;
+        let peer = if l.role == Role::A { Role::B } else { Role::A };
+        let c = open_card(&l.card_key, peer, &l.digest, &sealed).map_err(invalid)?;
+        Ok(ContactCardInfo { record_index: l.index, name: c.name, org: c.org, contact: c.contact })
+    }
+
+    /// Drop the card key of the finished handshake.
+    pub fn forget_last_session(&self) {
+        self.lock().last = None;
+    }
+
+    // ---- asking to be named as a witness later (SPEC 5.8) ----
+
+    /// A signed request asking the peer of record `index` to be named.
+    pub fn witness_request(&self, index: u64) -> Result<Vec<u8>, SakshiError> {
+        let g = self.lock();
+        Ok(witness::request(&g.state.device, index as usize).map_err(invalid)?.encode())
+    }
+
+    /// Check a request someone sent. Returns the record it refers to; ask
+    /// the owner before calling `witness_response`.
+    pub fn check_witness_request(&self, request: Vec<u8>) -> Result<WitnessRequestInfo, SakshiError> {
+        let g = self.lock();
+        let req = WitnessRequest::decode(&request).map_err(invalid)?;
+        let index = witness::check_request(&g.state.device, &req).map_err(invalid)?;
+        Ok(WitnessRequestInfo { record_index: index as u64, epoch: req.epoch })
+    }
+
+    /// This device's answer to a valid request: its opening for that record.
+    pub fn witness_response(&self, request: Vec<u8>) -> Result<Vec<u8>, SakshiError> {
+        let g = self.lock();
+        let req = WitnessRequest::decode(&request).map_err(invalid)?;
+        Ok(witness::respond(&g.state.device, &req).map_err(invalid)?.encode())
+    }
+
+    /// Check a response against the record it names. On success the
+    /// opening can be stored as that record's witness opening.
+    pub fn accept_witness_response(&self, response: Vec<u8>) -> Result<WitnessAccepted, SakshiError> {
+        let g = self.lock();
+        let resp = WitnessResponse::decode(&response).map_err(invalid)?;
+        let (index, who) = witness::accept(&g.state.device, &resp).map_err(invalid)?;
+        Ok(WitnessAccepted {
+            record_index: index as u64,
+            witness_id: who.to_vec(),
+            opening: codec::encode_opening(&resp.opening),
+        })
     }
 
     /// Build a proof file for record `index`, using the earliest published
@@ -568,6 +685,13 @@ pub fn unranged() -> u64 {
 }
 
 /// Hex helper for the UI.
+/// Check a contact card before saving it: length limits and no control
+/// characters (SPEC 5.7).
+#[uniffi::export]
+pub fn check_contact_card(name: String, org: String, contact: String) -> Result<(), SakshiError> {
+    ContactCard::new(&name, &org, &contact).map(|_| ()).map_err(invalid)
+}
+
 #[uniffi::export]
 pub fn to_hex(bytes: Vec<u8>) -> String {
     hex::encode(bytes)
@@ -642,5 +766,30 @@ mod tests {
         let h_b = b.step(h_a, 5, UNRANGED).unwrap().send.unwrap();
         assert!(matches!(a.step(h_b, 5, UNRANGED), Err(SakshiError::Handshake { .. })));
         assert!(!a.in_session());
+    }
+
+    #[test]
+    fn cards_and_a_later_witness_request() {
+        let (a, b) = (SakshiDevice::create(false), SakshiDevice::create(false));
+        let epoch = epoch_of(1_800_000_060);
+        let (ia, ib) = pump(&a, &b, epoch);
+        assert_eq!((a.last_record_index(), b.last_record_index()), (Some(ia), Some(ib)));
+        // Cards cross over the same connection, one each way.
+        let from_a = a.seal_my_card("Alice".into(), "ACME".into(), "a@example.org".into()).unwrap();
+        let from_b = b.seal_my_card("Bob".into(), String::new(), String::new()).unwrap();
+        assert_eq!(b.open_peer_card(from_a.clone()).unwrap().name, "Alice");
+        assert_eq!(a.open_peer_card(from_b).unwrap().record_index, ia);
+        // A device cannot open its own card as if the peer had sent it.
+        assert!(a.open_peer_card(from_a).is_err());
+        a.forget_last_session();
+        assert!(a.seal_my_card("Alice".into(), String::new(), String::new()).is_err());
+        assert!(check_contact_card("x\ny".into(), String::new(), String::new()).is_err());
+        // Later: Alice asks Bob to be named; Bob checks and answers.
+        let req = a.witness_request(ia).unwrap();
+        assert_eq!(b.check_witness_request(req.clone()).unwrap().record_index, ib);
+        assert!(a.check_witness_request(req.clone()).is_err(), "only the peer may answer");
+        let ok = a.accept_witness_response(b.witness_response(req).unwrap()).unwrap();
+        assert_eq!((ok.record_index, ok.witness_id.clone()), (ia, b.public_id()));
+        assert_eq!(a.check_witness_opening(ia, ok.opening).unwrap(), b.public_id());
     }
 }

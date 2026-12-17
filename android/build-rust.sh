@@ -2,7 +2,8 @@
 # Build the Rust core for Android and generate the Kotlin bindings.
 # Needs: rustup target aarch64-linux-android, cargo-ndk, ANDROID_NDK_HOME.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"
+# Git Bash: pass Windows-style paths to cargo-ndk and uniffi (pwd -W).
+here="$(cd "$(dirname "$0")" && (pwd -W 2>/dev/null || pwd))"
 root="$here/.."
 cd "$root"
 cargo ndk -t arm64-v8a -P 33 -o "$here/app/src/main/jniLibs" build --release -p sakshi-ffi

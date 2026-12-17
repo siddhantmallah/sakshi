@@ -227,6 +227,49 @@ What this does and does not achieve:
 How the bytes are framed on a particular radio (BLE GATT characteristics, UWB
 payloads, NFC APDUs) is defined per radio in a binding document, not here.
 
+### 5.7 Contact cards (optional, after the handshake)
+
+A card lets a person recognise who an encounter was with and reach them
+later (5.8). It is self-asserted, optional in both directions, and never
+part of a record, a chain or a proof.
+
+```
+card     = version (1) | u8 len | name | u8 len | org | u8 len | contact
+           name, org <= 64 bytes, contact <= 128 bytes, UTF-8, no control characters
+card_key = H("sakshi/v2/card", channel_key)
+aad      = H("sakshi/v2/card-aad", record_digest)
+sealed   = ChaCha20-Poly1305(card_key, nonce = [role, 0 x 11], aad, card)
+```
+
+`role` is 0 for the initiator and 1 for the responder, so each direction
+uses its own nonce. A card is exchanged only after the record is committed,
+over the same link, and is opened with the key of that one handshake; the
+digest as associated data stops it from being attached to another
+encounter. A card proves nothing about the name in it: binding a key to a
+verified identity needs credentials from an issuer the verifier trusts
+(section 11).
+
+### 5.8 Asking to be named later
+
+A witness counts only if they disclose their opening (4.3). If they did not
+at the meeting, the prover may ask later, over any channel:
+
+```
+request  = "SKWQ" | 0x01 | record_digest | epoch (u64) | epk_requester
+           | Sign(eph_sk_requester(epoch), H("sakshi/v2/witness-request", record_digest))
+response = "SKWR" | 0x01 | record_digest | opening
+```
+
+The witness's device MUST answer only if it holds an encounter with that
+digest, `epoch` matches it, `epk_requester` is the other party's ephemeral
+key in that record, and the signature verifies; and only after its owner
+agrees. The requester MUST check that the opening is valid, names the other
+party's `epk` and the record's epoch, and in a hybrid record carries the
+same ML-DSA key. A stranger who learns a digest therefore cannot obtain an
+opening, and a request reveals nothing about the requester beyond the
+pseudonym the witness already holds. The response is not encrypted: whoever
+carries it learns which long-term identity used that one pseudonym.
+
 ## 6. Presence chain
 
 ```
@@ -374,6 +417,15 @@ is sound:
   without naming which.
 - Witness weighting that resists Sybil identities without a central registry.
 - Key storage in the Android Keystore / Secure Enclave, and key rotation.
+- Verified identity: credentials from an issuer (an employer, a registry,
+  a professional body) that bind a long-term key to a verified name or role,
+  in an existing format (W3C Verifiable Credentials, SD-JWT), and a public
+  register of fixed institutional witness devices.
+- Unlinkable naming: an opening reveals one long-term key, so every proof
+  that names a witness can be linked; BBS signatures or zero-knowledge set
+  membership would avoid this.
+- Encrypting the 5.8 response to the requester, and key recovery and
+  revocation for a lost or stolen phone.
 - A group handshake cheaper than n(n-1)/2 pairwise encounters.
 - Post-quantum: a smaller hybrid proof (the openings dominate its size), and
   a migration plan for identities created before hybrid mode.

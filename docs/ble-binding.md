@@ -71,6 +71,8 @@ message:
 | `A0 04` + u16 | MTU: the client's negotiated ATT_MTU, sent before Hello. Needed because Android's GATT server callback does not report an MTU that was exchanged before the app's server was attached to the link (seen on Android 17). The server also takes any received write of n bytes as proof of ATT_MTU >= n + 3, and never sends a value larger than min(ATT_MTU - 3, 512) |
 | `A0 10` + UTF-8 | ABORT with a reason |
 | `A0 20` + opening | Optional: the sender's opening, sent only if its owner chose to be named |
+| `A0 21` + sealed card | Optional: the sender's contact card, sealed under the handshake's card key (SPEC 5.7) |
+| `A0 22` | EXTRAS_DONE: the sender has nothing more to send after the handshake |
 
 ## Sequence
 
@@ -84,7 +86,12 @@ message:
     A: write   PING   -> B: indicate PONG  (K times; A's own measurement)
     A: write   Sign_A
     B: indicate Sign_B                     (B has committed)
-    A commits; either side may disconnect.
+    A commits.
+    each side: OPENING (optional), CARD (optional), EXTRAS_DONE
+    each side reads the other's until EXTRAS_DONE or 2.5 s, then may disconnect.
+
+Older peers send no EXTRAS_DONE; the timeout covers them. Nothing after the
+commit can change the record, so a failure there is only logged.
 
 K defaults to 5. Each side keeps the minimum of its own K round trips as
 its hint. With UWB or Channel Sounding the ranging exchange happens at the

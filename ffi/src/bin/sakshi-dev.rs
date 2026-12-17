@@ -10,6 +10,9 @@
 //!   sakshi-dev records STATE
 //!   sakshi-dev opening STATE INDEX OUT
 //!   sakshi-dev export STATE INDEX OUT [--witness-opening FILE]
+//!   sakshi-dev witness-ask STATE INDEX OUT          ask the peer of INDEX to be named
+//!   sakshi-dev witness-answer STATE REQUEST OUT     answer a request (writes the reply)
+//!   sakshi-dev witness-accept STATE REPLY OUT       check a reply, write the opening
 //!
 //! `meet` runs the six-message handshake in memory: the link is simulated,
 //! so any rtt given is an input, not a measurement.
@@ -111,6 +114,25 @@ fn main() {
             let p = load(s(1)).export_proof(s(2).parse().unwrap_or_else(|_| die("index")), w).unwrap_or_else(|e| die(&e.to_string()));
             std::fs::write(s(3), &p).unwrap_or_else(|e| die(&e.to_string()));
             println!("wrote {} ({} bytes)", s(3), p.len());
+        }
+        "witness-ask" => {
+            let r = load(s(1)).witness_request(s(2).parse().unwrap_or_else(|_| die("index"))).unwrap_or_else(|e| die(&e.to_string()));
+            std::fs::write(s(3), &r).unwrap_or_else(|e| die(&e.to_string()));
+            println!("wrote {} ({} bytes)", s(3), r.len());
+        }
+        "witness-answer" => {
+            let d = load(s(1));
+            let req = std::fs::read(s(2)).unwrap_or_else(|e| die(&e.to_string()));
+            let info = d.check_witness_request(req.clone()).unwrap_or_else(|e| die(&e.to_string()));
+            let reply = d.witness_response(req).unwrap_or_else(|e| die(&e.to_string()));
+            std::fs::write(s(3), &reply).unwrap_or_else(|e| die(&e.to_string()));
+            println!("request is for record {} (epoch {}); wrote {} ({} bytes)", info.record_index, info.epoch, s(3), reply.len());
+        }
+        "witness-accept" => {
+            let reply = std::fs::read(s(2)).unwrap_or_else(|e| die(&e.to_string()));
+            let ok = load(s(1)).accept_witness_response(reply).unwrap_or_else(|e| die(&e.to_string()));
+            std::fs::write(s(3), &ok.opening).unwrap_or_else(|e| die(&e.to_string()));
+            println!("record {}: witness {} named; opening written to {}", ok.record_index, hex::encode(&ok.witness_id), s(3));
         }
         other => die(&format!("unknown command {other:?}")),
     }

@@ -21,7 +21,7 @@ This repository holds:
 ## Run it
 
 ```
-cargo test --workspace # 45 tests: attacks, radios, post-quantum, handshake privacy, encoding, FFI
+cargo test --workspace # 54 tests: attacks, radios, post-quantum, handshake privacy, encoding, witnesses, FFI
 cargo run --release    # narrated demo and timings
 cargo run --release -- verify PROOF.bin --anchors anchors.txt
 ```
@@ -39,6 +39,8 @@ Building the Android app and running the evaluation: `BUILDING.md` and
 | `src/session.rs` | Radio-independent handshake: bytes in, bytes out, plus the `Ranger` trait a new radio implements |
 | `src/channel.rs` | X25519 key agreement and encrypted chain heads (SPEC 5.6) |
 | `src/pq.rs` | ML-DSA-44 wrapper for hybrid post-quantum signatures |
+| `src/contact.rs` | Optional contact cards exchanged after a handshake, sealed to that one meeting |
+| `src/witness.rs` | Asking the person you met, later, to be named as your witness |
 | `src/chain.rs` | The private hash chain and anchors |
 | `src/proof.rs` | Building and verifying presence and gathering proofs |
 | `src/sim.rs` | Simulated beacon, timestamp log and radio ranging |
@@ -46,6 +48,7 @@ Building the Android app and running the evaluation: `BUILDING.md` and
 | `tests/radios.rs` | The same handshake over three radios, one of them imaginary |
 | `tests/postquantum.rs` | Hybrid mode against a simulated quantum forger |
 | `tests/privacy.rs` | Chain heads never on the wire; no value repeats across epochs |
+| `tests/witness.rs` | Cards and later witness requests, against moved, forged and replayed messages |
 | `src/main.rs` | Demo |
 
 ## Status
