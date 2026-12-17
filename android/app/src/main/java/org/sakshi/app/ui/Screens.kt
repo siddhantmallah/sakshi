@@ -501,7 +501,7 @@ fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back:
                             Image(bmp.asImageBitmap(), "Proof QR code", Modifier.padding(12.dp).size(260.dp))
                         }
                     }
-                    Muted("${p.size} bytes · scan with another Sakshi phone, or share the file", Modifier.fillMaxWidth())
+                    Muted("${p.size} bytes · show this code to the verifier, or share the file", Modifier.fillMaxWidth())
                 } else {
                     Muted("${p.size} bytes: too large for one QR code (max $QR_MAX_BYTES bytes). Share it as a file.")
                 }

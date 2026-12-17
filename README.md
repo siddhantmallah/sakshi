@@ -3,15 +3,31 @@
 A serverless protocol for proof of presence: prove "I was with these devices
 in this time window" without GPS, without a server, without revealing where.
 
-This repository is the v0 reference implementation (Rust). It implements the
-cryptographic core and simulates the radio and the public timeline.
+This repository holds:
+
+- the reference implementation in Rust (`src/`, `tests/`): the protocol
+  core, a binary encoding of proofs, and the `sakshi verify` command;
+- `ffi/`, a UniFFI layer that exposes the core to Kotlin, and `android/`,
+  an Android app that meets other devices over Bluetooth LE
+  (`docs/ble-binding.md`) and anchors to drand and OpenTimestamps;
+- `eval/`, the scripts and raw data behind every measured number
+  (`eval/results/`, summarised in `eval/results/SUMMARY.md`);
+- `tamarin/`, a symbolic model of the handshake (not yet run).
+
+| Meet | Encounters | Proof | Verify |
+| --- | --- | --- | --- |
+| ![Meet](docs/screenshots/meet.png) | ![Encounters](docs/screenshots/encounters.png) | ![Proof](docs/screenshots/proof.png) | ![Verify](docs/screenshots/verify.png) |
 
 ## Run it
 
 ```
 cargo test --workspace # 45 tests: attacks, radios, post-quantum, handshake privacy, encoding, FFI
 cargo run --release    # narrated demo and timings
+cargo run --release -- verify PROOF.bin --anchors anchors.txt
 ```
+
+Building the Android app and running the evaluation: `BUILDING.md` and
+`eval/README.md`.
 
 ## Read it in this order
 
@@ -34,5 +50,9 @@ cargo run --release    # narrated demo and timings
 
 ## Status
 
-Experimental. Not audited. The radio layer is simulated. See SPEC.md
-sections 10 and 11 for limits and open work.
+Experimental. Not audited. The Android app meets over Bluetooth LE only, so
+every encounter it records is UNRANGED: the Bluetooth round trip is a hint
+of proximity, not a distance bound. Secure ranging (UWB or Channel
+Sounding) is not integrated, and the Tamarin model has not been run.
+Measured results and their limits are in `eval/results/` and
+`eval/results/conditions.md`; see also SPEC.md sections 10 and 11.

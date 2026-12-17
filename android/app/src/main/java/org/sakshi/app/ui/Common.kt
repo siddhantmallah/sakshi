@@ -111,8 +111,8 @@ fun SectionCard(
 }
 
 @Composable
-fun Muted(s: String, modifier: Modifier = Modifier) =
-    Text(s, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Muted(s: String, modifier: Modifier = Modifier, align: TextAlign? = null) =
+    Text(s, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
 
 @Composable
 fun Mono(s: String) = Text(s, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
@@ -193,7 +193,7 @@ fun EmptyState(@DrawableRes icon: Int, title: String, body: String) {
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Muted(body, Modifier.fillMaxWidth())
+        Muted(body, Modifier.fillMaxWidth(), TextAlign.Center)
     }
 }
 
