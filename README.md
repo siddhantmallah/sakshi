@@ -59,3 +59,7 @@ of proximity, not a distance bound. Secure ranging (UWB or Channel
 Sounding) is not integrated, and the Tamarin model has not been run.
 Measured results and their limits are in `eval/results/` and
 `eval/results/conditions.md`; see also SPEC.md sections 10 and 11.
+
+## Licence
+
+Apache License 2.0 (`LICENSE`). Copyright 2026 Siddhant Mallah (`NOTICE`).

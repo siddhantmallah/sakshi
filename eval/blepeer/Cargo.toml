@@ -2,6 +2,7 @@
 name = "blepeer"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 description = "Laptop-side BLE peer for Sakshi evaluation: runs the Rust core as initiator against the Android app over GATT."
 
 # Not part of the main workspace: it pulls in a BLE stack the core does not need.

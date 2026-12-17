@@ -2,6 +2,7 @@
 name = "sakshi-ffi"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 description = "UniFFI bindings for the Sakshi core (Android/Kotlin). No protocol logic lives here."
 
 [lib]
