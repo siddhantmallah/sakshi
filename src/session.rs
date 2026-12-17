@@ -8,6 +8,7 @@
 //! pipe. Nothing in the protocol, the records or the proofs changes.
 
 use crate::channel::{channel_key, open_head, seal_head, shared, SEALED_HEAD_BYTES};
+use crate::contact::card_key;
 use crate::encounter::{Device, EncounterError, EncounterRecord, Hello, Role};
 use crate::crypto::Hash;
 use crate::pq::{PQ_PK_BYTES, PQ_SIG_BYTES};
@@ -161,6 +162,7 @@ pub struct Initiator {
     xsecret: [u8; 32],
     stage: IStage,
     ranging: Option<Hash>,
+    card: Option<Hash>,
 }
 
 impl Initiator {
@@ -168,7 +170,7 @@ impl Initiator {
     pub fn start(dev: &Device, epoch: u64, rng: &mut impl RngCore) -> (Self, Vec<u8>) {
         let (hello, xsecret) = dev.hello_with_secret(epoch, rng);
         let msg = encode_hello(&hello);
-        (Initiator { epoch, hello, xsecret, stage: IStage::AwaitHelloB, ranging: None }, msg)
+        (Initiator { epoch, hello, xsecret, stage: IStage::AwaitHelloB, ranging: None, card: None }, msg)
     }
 
     pub fn handle(
@@ -184,6 +186,7 @@ impl Initiator {
                 let dh = shared(&self.xsecret, &peer.xpk).ok_or(SessionError::BadChannel)?;
                 let key = channel_key(&dh, &self.hello, &peer);
                 self.ranging = Some(ranging_key(&key));
+                self.card = Some(card_key(&key));
                 let out = encode_head(Role::A, &key, &self.hello.head);
                 self.stage = IStage::AwaitHeadB(peer, key);
                 Ok(Step::Send(out))
@@ -229,6 +232,12 @@ impl Initiator {
     pub fn ranging_key(&self) -> Option<Hash> {
         self.ranging
     }
+
+    /// Key for exchanging contact cards after this handshake (SPEC 5.7),
+    /// available once Hello_B has been processed.
+    pub fn card_key(&self) -> Option<Hash> {
+        self.card
+    }
 }
 
 enum RStage {
@@ -242,6 +251,7 @@ enum RStage {
 pub struct Responder {
     stage: RStage,
     ranging: Option<Hash>,
+    card: Option<Hash>,
 }
 
 impl Default for Responder {
@@ -252,7 +262,7 @@ impl Default for Responder {
 
 impl Responder {
     pub fn new() -> Self {
-        Responder { stage: RStage::AwaitHelloA, ranging: None }
+        Responder { stage: RStage::AwaitHelloA, ranging: None, card: None }
     }
 
     pub fn handle(
@@ -274,6 +284,7 @@ impl Responder {
                 let dh = shared(&xs, &peer.xpk).ok_or(SessionError::BadChannel)?;
                 let key = channel_key(&dh, &peer, &mine);
                 self.ranging = Some(ranging_key(&key));
+                self.card = Some(card_key(&key));
                 let out = encode_hello(&mine);
                 self.stage = RStage::AwaitHeadA { mine, peer, key };
                 Ok(Step::Send(out))
@@ -317,5 +328,11 @@ impl Responder {
     /// The ranging key, available once Hello_A has been processed.
     pub fn ranging_key(&self) -> Option<Hash> {
         self.ranging
+    }
+
+    /// Key for exchanging contact cards after this handshake (SPEC 5.7),
+    /// available once Hello_A has been processed.
+    pub fn card_key(&self) -> Option<Hash> {
+        self.card
     }
 }

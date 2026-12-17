@@ -8,6 +8,7 @@
 pub mod chain;
 pub mod channel;
 pub mod codec;
+pub mod contact;
 pub mod crypto;
 pub mod encounter;
 pub mod identity;
@@ -15,3 +16,4 @@ pub mod pq;
 pub mod proof;
 pub mod session;
 pub mod sim;
+pub mod witness;
