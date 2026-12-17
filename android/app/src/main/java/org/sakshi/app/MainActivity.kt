@@ -6,15 +6,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,11 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import org.sakshi.app.ui.EncounterDetailScreen
 import org.sakshi.app.ui.EncountersScreen
 import org.sakshi.app.ui.IdentityScreen
 import org.sakshi.app.ui.MeetScreen
 import org.sakshi.app.ui.OnboardingScreen
+import org.sakshi.app.ui.SakshiTheme
 import org.sakshi.app.ui.VerifyScreen
 
 class MainActivity : ComponentActivity() {
@@ -36,9 +37,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as SakshiApp
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Root(app)
-            }
+            SakshiTheme { Root(app) }
         }
     }
 
@@ -53,7 +52,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { Identity("Identity"), Meet("Meet"), Encounters("Encounters"), Verify("Verify") }
+private enum class Tab(val label: String, @DrawableRes val icon: Int) {
+    Identity("Identity", R.drawable.ic_person),
+    Meet("Meet", R.drawable.ic_bluetooth),
+    Encounters("Encounters", R.drawable.ic_history),
+    Verify("Verify", R.drawable.ic_verified),
+}
 
 @Composable
 private fun Root(app: SakshiApp) {
@@ -66,12 +70,12 @@ private fun Root(app: SakshiApp) {
     var openRecord by remember { mutableStateOf<Long?>(null) }
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t; openRecord = null },
-                        icon = { Text(t.label.take(1), style = MaterialTheme.typography.titleMedium) },
+                        icon = { Icon(painterResource(t.icon), null) },
                         label = { Text(t.label) },
                     )
                 }

@@ -4,10 +4,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,14 +21,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,15 +49,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.sakshi.app.MainActivity
+import org.sakshi.app.R
 import org.sakshi.app.SakshiApp
 import org.sakshi.app.anchors.Anchors
 import org.sakshi.app.data.SecureStore
@@ -56,7 +78,10 @@ import uniffi.sakshi_ffi.verifyProof
 import uniffi.sakshi_ffi.wireVersion
 import java.io.File
 
-private fun Modifier.screen() = this.fillMaxSize().padding(horizontal = 16.dp)
+private fun Modifier.screen() = this.fillMaxSize().padding(horizontal = 20.dp)
+
+private fun fromHex(s: String): ByteArray =
+    s.filter { it.isLetterOrDigit() }.chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
 
 // ============================== Onboarding ==============================
 
@@ -65,23 +90,41 @@ fun OnboardingScreen(app: SakshiApp) {
     var hybrid by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    Column(Modifier.screen().verticalScroll(rememberScrollState()).padding(top = 48.dp)) {
+    Column(
+        Modifier.screen().verticalScroll(rememberScrollState()).padding(top = 56.dp, bottom = 24.dp),
+    ) {
+        SakshiMark(84.dp)
+        Spacer(Modifier.height(12.dp))
         Text("Sakshi", style = MaterialTheme.typography.displaySmall)
-        Text("Proof that you were with someone, without GPS and without a server.", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(16.dp))
-        Section("How it works") {
-            Text(
-                "• Your phone makes a private identity. It is never broadcast; each minute you appear under a fresh pseudonym.\n" +
-                    "• When you meet someone with Sakshi, both phones sign a record of the meeting over Bluetooth.\n" +
-                    "• Records go into a private hash chain on this phone. Public anchors (a randomness beacon before, " +
-                    "a timestamp after) bracket when it happened.\n" +
-                    "• You decide later whether to show a proof, and to whom. It contains no location.\n" +
-                    "• Bluetooth alone cannot prove distance. Encounters made without secure ranging are marked as such.",
-            )
+        Text("साक्षी · witness", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Proof that you were with someone. No GPS, no server, no account.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(20.dp))
+        SectionCard("How it works") {
+            Step(1, "A private identity", "Made on this phone and never broadcast. Each minute you appear under a fresh pseudonym.")
+            Step(2, "Meet over Bluetooth", "When two Sakshi phones meet, both sign a record of the meeting.")
+            Step(3, "Anchored in public time", "A public randomness beacon before and a public timestamp after bracket when it happened.")
+            Step(4, "You decide who sees it", "Show a proof later, to whom you choose. It contains no location.")
         }
-        Section("Options") {
-            Toggle("Post-quantum hybrid mode", "Adds ML-DSA-44 signatures. Records grow from 368 to 7,832 bytes.", hybrid) { hybrid = it }
+        SectionCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(painterResource(R.drawable.ic_info), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Bluetooth alone cannot prove how close you were. Meetings made without secure ranging are marked as such.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         }
+        SectionCard {
+            SettingRow("Post-quantum hybrid mode", "Adds ML-DSA-44 signatures. Records grow from 368 to 7,832 bytes.", hybrid) { hybrid = it }
+        }
+        Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
                 working = true
@@ -91,14 +134,37 @@ fun OnboardingScreen(app: SakshiApp) {
                 }
             },
             enabled = !working,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        ) { Text(if (working) "Creating…" else "Create my identity") }
-        Text("Keys are wrapped by the Android Keystore. Nothing is uploaded.", style = MaterialTheme.typography.bodySmall)
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+        ) { Text(if (working) "Creating…" else "Create my identity", style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(6.dp))
+            Muted("Keys are protected by the Android Keystore. Nothing is uploaded.")
+        }
+    }
+}
+
+@Composable
+private fun Step(n: Int, title: String, body: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$n", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Muted(body)
+        }
     }
 }
 
 // ============================== Identity ==============================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IdentityScreen(app: SakshiApp, modifier: Modifier) {
     val d = app.repo.device.collectAsState().value ?: return
@@ -107,38 +173,61 @@ fun IdentityScreen(app: SakshiApp, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val keyInfo = remember { SecureStore.describe() }
     val anchors = remember(v) { d.anchors() }
+    val id = remember(v) { d.publicId() }
     Column(modifier.screen().verticalScroll(rememberScrollState())) {
-        Section("My identity") {
-            Text("Never sent over the air. Shown to others only inside proofs you choose to share.", style = MaterialTheme.typography.bodySmall)
-            Mono(hex(d.publicId()).chunked(16).joinToString(" "))
+        ScreenHeader("Identity", "Who you are inside the proofs you choose to share")
+        SectionCard(container = MaterialTheme.colorScheme.primaryContainer) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Identicon(id, 56.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Your identity key", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(
+                        "Never sent over the air",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.6f)) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) { Mono(hex(id).chunked(16).joinToString(" ")) }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(keyInfo, Tone.Good, R.drawable.ic_lock)
+                Pill("Wire v${wireVersion()}", Tone.Neutral)
+                if (d.isHybrid()) Pill("Post-quantum hybrid", Tone.Info)
+            }
             if (d.isHybrid()) {
-                Text("Post-quantum fingerprint", style = MaterialTheme.typography.labelLarge)
+                Text("Post-quantum fingerprint", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Mono(hex(d.pqFingerprint()).chunked(16).joinToString(" "))
             }
-            Field("Key storage", keyInfo)
-            Field("Wire version", wireVersion().toString())
         }
-        Section("Presence chain") {
-            Field("Entries", d.chainLen().toString())
-            Field("Head", short(d.chainHead()) + "…")
-            Field("Beacons", anchors.count { it.kind == "beacon" }.toString())
-            Field("Published", anchors.count { it.kind == "published" }.toString())
-            app.publisher.beaconAgeSecs()?.let { Field("Last beacon", "${it / 60} min ago") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ scope.launch { app.publisher.fetchBeacon() } }) { Text("Fetch beacon") }
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(d.chainLen().toString(), "chain entries", Modifier.weight(1f))
+            StatTile(anchors.count { it.kind == "beacon" }.toString(), "beacons", Modifier.weight(1f))
+            StatTile(anchors.count { it.kind == "published" }.toString(), "published", Modifier.weight(1f))
+        }
+        SectionCard("Presence chain", R.drawable.ic_anchor) {
+            InfoRow("Head", short(d.chainHead()) + "…", mono = true)
+            InfoRow("Last beacon", app.publisher.beaconAgeSecs()?.let { ago(it) } ?: "none yet")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                FilledTonalButton({ scope.launch { app.publisher.fetchBeacon() } }) { Text("Fetch beacon") }
                 OutlinedButton({ scope.launch { app.publisher.publishNow() } }) { Text("Publish head") }
             }
-            if (pubStatus.isNotEmpty()) Text(pubStatus, style = MaterialTheme.typography.bodySmall)
+            if (pubStatus.isNotEmpty()) Muted(pubStatus)
         }
-        Section("Settings") {
-            Toggle(
+        SectionCard("Settings") {
+            SettingRow(
                 "Accept Bluetooth-only encounters",
                 "No secure distance measurement. Records are marked UNRANGED and strict verifiers reject them.",
                 app.repo.acceptUnranged,
             ) { app.repo.acceptUnranged = it }
-            Toggle("Hybrid post-quantum signatures", "Used when both phones have it on.", d.isHybrid()) { app.repo.hybrid = it }
-            Toggle("Let people I meet name me as witness", "Sends them your opening for that minute after each meeting.", app.repo.shareOpening) { app.repo.shareOpening = it }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingRow("Hybrid post-quantum signatures", "Used when both phones have it on.", d.isHybrid()) { app.repo.hybrid = it }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingRow("Let people I meet name me as witness", "Sends them your opening for that minute after each meeting.", app.repo.shareOpening) { app.repo.shareOpening = it }
         }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -155,6 +244,7 @@ fun MeetScreen(app: SakshiApp, modifier: Modifier) {
     val events by meet.events.collectAsState()
     val result by meet.lastResult.collectAsState()
     val caps by app.ranging.caps.collectAsState()
+    var showLog by remember { mutableStateOf(false) }
     var granted by remember {
         mutableStateOf(MainActivity.PERMISSIONS.all { ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED })
     }
@@ -166,81 +256,169 @@ fun MeetScreen(app: SakshiApp, modifier: Modifier) {
         if (!granted) ask.launch(MainActivity.PERMISSIONS) else app.ranging.query()
         app.publisher.ensureFreshBeacon(30 * 60)
     }
-    LazyColumn(modifier.screen()) {
+    LazyColumn(modifier.screen(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item { ScreenHeader("Meet", "Record a meeting with someone nearby") }
+        if (!granted) {
+            item {
+                SectionCard {
+                    EmptyState(R.drawable.ic_bluetooth, "Allow nearby devices", "Sakshi needs Bluetooth access to find and meet people. It never uses your location.")
+                    Button({ ask.launch(MainActivity.PERMISSIONS) }, Modifier.fillMaxWidth()) { Text("Allow") }
+                }
+            }
+            return@LazyColumn
+        }
         item {
-            Section("Distance measurement on this phone") {
-                Text(caps?.summary() ?: "Checking…", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "This build measures the Bluetooth round trip only. That is a HINT of proximity, not a distance bound: " +
-                        "a relay adds delay within normal variation. Encounters are signed as UNRANGED. UWB and Channel " +
-                        "Sounding ranging inside the handshake are not implemented yet.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (!granted) {
-                Button({ ask.launch(MainActivity.PERMISSIONS) }) { Text("Allow nearby devices") }
-                return@item
-            }
             if (!app.repo.acceptUnranged) {
-                Section("Bluetooth-only meetings are off") {
-                    Text("This phone refuses unranged encounters (the protocol default). Turn on \"Accept Bluetooth-only encounters\" in Identity to meet over Bluetooth.")
+                SectionCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Bluetooth-only meetings are off", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text(
+                                "This phone refuses unranged encounters, the protocol default. Turn on \"Accept Bluetooth-only encounters\" in Identity to meet over Bluetooth.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                 }
             }
-            Section("Meet") {
-                Toggle("Discoverable", "Advertise a fresh random token each minute and accept a handshake.", discoverable) {
-                    if (it) meet.startDiscoverable() else meet.stopDiscoverable()
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pulse(discoverable, 88.dp, R.drawable.ic_bluetooth)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (discoverable) "You're discoverable" else "Not discoverable", style = MaterialTheme.typography.titleMedium)
+                        Muted(if (discoverable) "A fresh random token every minute. Others can meet you." else "Turn on to let someone nearby meet you.")
+                    }
+                    Switch(discoverable, { if (it) meet.startDiscoverable() else meet.stopDiscoverable() })
                 }
-                Toggle("Look for people nearby", "Scan for Sakshi devices.", scanning) { if (it) meet.startScan() else meet.stopScan() }
-                if (busy) Text("Handshake in progress…", style = MaterialTheme.typography.bodyMedium)
-                result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow("Look for people nearby", "Scan for Sakshi devices around you.", scanning) { if (it) meet.startScan() else meet.stopScan() }
+            }
+            AnimatedVisibility(busy) {
+                SectionCard {
+                    Text("Handshake in progress…", style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+            result?.let { r ->
+                val ok = r.startsWith("Encounter")
+                SectionCard(container = if (ok) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(
+                            painterResource(if (ok) R.drawable.ic_check_circle else R.drawable.ic_cancel), null, Modifier.size(20.dp),
+                            tint = if (ok) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            r, style = MaterialTheme.typography.bodyMedium,
+                            color = if (ok) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+            }
+            Text(
+                "Nearby" + if (nearby.isNotEmpty()) " (${nearby.size})" else "",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
+            )
+            if (nearby.isEmpty()) {
+                Muted(if (scanning) "Looking… Sakshi phones that are discoverable will appear here." else "Turn on \"Look for people nearby\" to find Sakshi phones.")
             }
         }
         items(nearby.values.sortedByDescending { it.rssi }) { n ->
-            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Row(Modifier.padding(12.dp)) {
+            Card(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Identicon(fromHex(n.token), 40.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Nearby device ${n.token.take(8)}")
-                        Text("signal ${n.rssi} dBm (not a distance)", style = MaterialTheme.typography.bodySmall)
+                        Text("Device ${n.token.take(8)}", style = MaterialTheme.typography.bodyLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SignalBars(n.rssi)
+                            Spacer(Modifier.width(6.dp))
+                            Muted("${n.rssi} dBm · signal, not distance")
+                        }
                     }
                     Button({ meet.meet(n.address) }, enabled = !busy) { Text("Meet") }
                 }
             }
         }
-        item { Text("Log", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp)) }
-        items(events) { Text(it, style = MaterialTheme.typography.bodySmall) }
+        item {
+            SectionCard("Distance measurement", R.drawable.ic_info) {
+                caps?.let { c ->
+                    InfoRow("UWB", if (c.uwbFeature) "${c.uwbAvailability}${if (c.provisionedStsSupported) ", provisioned STS" else ""}" else "not on this phone")
+                    InfoRow("Channel Sounding", if (c.csFeature) "${c.csAvailability}, security level ${c.csSecurityLevels}" else "not on this phone")
+                } ?: Muted("Checking this phone…")
+                Muted(
+                    "This build measures only the Bluetooth round trip. That is a hint of proximity, not a distance bound: " +
+                        "a relay adds delay within normal variation, so meetings are signed as UNRANGED. Secure ranging " +
+                        "inside the handshake is not implemented yet.",
+                )
+            }
+            TextButton({ showLog = !showLog }) { Text(if (showLog) "Hide activity log" else "Show activity log (${events.size})") }
+        }
+        if (showLog) items(events) { Mono(it) }
     }
 }
 
 // ============================== Encounters ==============================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EncountersScreen(app: SakshiApp, modifier: Modifier, open: (Long) -> Unit) {
     val d = app.repo.device.collectAsState().value ?: return
     val v by app.repo.version.collectAsState()
     val records = remember(v) { d.records().reversed() }
     val meta = remember(v) { app.repo.meta() }
-    LazyColumn(modifier.screen()) {
-        item { Text("${records.size} encounter(s)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp)) }
+    LazyColumn(modifier.screen(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item {
+            ScreenHeader(
+                "Encounters",
+                when (records.size) { 0 -> "No meetings yet"; 1 -> "1 meeting recorded"; else -> "${records.size} meetings recorded" },
+            )
+        }
+        if (records.isEmpty()) {
+            item { EmptyState(R.drawable.ic_people, "No encounters yet", "Meet someone with Sakshi and your signed record of the meeting appears here.") }
+        }
         items(records) { r ->
             val m = meta[r.index.toLong()]
-            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { open(r.index.toLong()) }) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(epochTime(r.epoch), style = MaterialTheme.typography.titleSmall)
-                    Text("with pseudonym ${short(r.peerPseudonym)} · you were ${if (r.myRole == "A") "initiator" else "responder"}")
-                    Text(
-                        if (r.unranged) "Distance: not measured (UNRANGED). BLE round trip ${m?.hintRttUs?.let { "%.1f ms".format(it / 1000.0) } ?: "n/a"} — hint"
-                        else "Distance bound: ${r.rttNs} ns round trip — secure",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (app.repo.witnessOpening(r.index.toLong()) != null) Text("Witness agreed to be named", style = MaterialTheme.typography.bodySmall)
-                    if (r.hybrid) Text("Hybrid post-quantum", style = MaterialTheme.typography.bodySmall)
+            val named = app.repo.witnessOpening(r.index.toLong()) != null
+            Card(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { open(r.index.toLong()) },
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Identicon(r.peerPseudonym, 44.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(epochFriendly(r.epoch), style = MaterialTheme.typography.titleSmall)
+                        Muted("with ${short(r.peerPseudonym)} · ${if (r.myRole == "A") "you started" else "they started"}")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (r.unranged) {
+                                Pill("Bluetooth only", Tone.Warn)
+                                m?.hintRttUs?.let { Pill("hint %.0f ms".format(it / 1000.0), Tone.Neutral) }
+                            } else {
+                                Pill("Ranged ${r.rttNs} ns", Tone.Good)
+                            }
+                            if (named) Pill("Named witness", Tone.Good)
+                            if (r.hybrid) Pill("Post-quantum", Tone.Info)
+                        }
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back: () -> Unit) {
     val ctx = LocalContext.current
@@ -268,40 +446,74 @@ fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back:
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }, "Share"))
     }
+    val named = app.repo.witnessOpening(index) != null
     Column(modifier.screen().verticalScroll(rememberScrollState())) {
-        TextButton(back) { Text("‹ Encounters") }
-        Section("Encounter #$index") {
-            Field("Minute", epochTime(r.epoch))
-            Field("Your role", if (r.myRole == "A") "initiator" else "responder")
-            Field("Their pseudonym", short(r.peerPseudonym) + "…")
-            Field("Distance", if (r.unranged) "UNRANGED (Bluetooth only)" else "${r.rttNs} ns round trip")
-            Field("Record", "${r.sizeBytes} bytes")
-            Field("Witness", if (app.repo.witnessOpening(index) != null) "named" else "anonymous (does not count for verifiers)")
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(painterResource(R.drawable.ic_arrow_back), "Back to encounters") }
+            Text("Encounter #$index", style = MaterialTheme.typography.titleLarge)
         }
-        Section("Witness") {
-            Text("A proof counts only named witnesses. Ask the other person to share their opening for this encounter.", style = MaterialTheme.typography.bodySmall)
+        SectionCard(container = MaterialTheme.colorScheme.primaryContainer) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Identicon(r.peerPseudonym, 52.dp)
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(epochFriendly(r.epoch), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(
+                        "with ${short(r.peerPseudonym)}… · ${if (r.myRole == "A") "you started" else "they started"}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (r.unranged) Pill("Bluetooth only (UNRANGED)", Tone.Warn) else Pill("Ranged", Tone.Good)
+                Pill(if (named) "Named witness" else "Anonymous witness", if (named) Tone.Good else Tone.Neutral)
+                if (r.hybrid) Pill("Post-quantum", Tone.Info)
+            }
+        }
+        SectionCard("Details") {
+            InfoRow("Minute", epochTime(r.epoch))
+            InfoRow("Your role", if (r.myRole == "A") "initiator" else "responder")
+            InfoRow("Their pseudonym", short(r.peerPseudonym) + "…", mono = true)
+            InfoRow("Distance", if (r.unranged) "not measured (Bluetooth only)" else "${r.rttNs} ns round trip")
+            InfoRow("Record size", "${r.sizeBytes} bytes")
+        }
+        SectionCard("Witness", R.drawable.ic_people) {
+            Muted(
+                if (named) "The other person agreed to be named. Their opening is attached to this encounter."
+                else "A proof counts only named witnesses. Ask the other person to share their opening for this encounter, then import it.",
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ importOpening.launch(arrayOf("*/*")) }) { Text("Import their opening") }
+                FilledTonalButton({ importOpening.launch(arrayOf("*/*")) }) { Text("Import theirs") }
                 OutlinedButton({ share(d.openingForRecord(index.toULong()), "opening-$index.sakshi-opening") }) { Text("Share mine") }
             }
         }
-        Section("Proof") {
+        SectionCard("Proof", R.drawable.ic_verified) {
+            Muted("A proof file shows this meeting to a verifier you choose. It contains no location.")
             Button({
                 msg = null
                 proof = try { d.exportProof(index.toULong(), app.repo.witnessOpening(index)) } catch (e: SakshiException) { msg = e.message; null }
-            }) { Text("Build proof") }
+            }, Modifier.fillMaxWidth()) { Text(if (proof == null) "Build proof" else "Rebuild proof") }
             proof?.let { p ->
-                Text("${p.size} bytes", style = MaterialTheme.typography.bodyMedium)
                 if (p.size <= QR_MAX_BYTES) {
                     val bmp = remember(p) { qr(p) }
-                    Image(bmp.asImageBitmap(), "Proof QR code", Modifier.size(300.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Surface(shape = MaterialTheme.shapes.large, color = Color.White, shadowElevation = 2.dp) {
+                            Image(bmp.asImageBitmap(), "Proof QR code", Modifier.padding(12.dp).size(260.dp))
+                        }
+                    }
+                    Muted("${p.size} bytes · scan with another Sakshi phone, or share the file", Modifier.fillMaxWidth())
                 } else {
-                    Text("Too large for one QR code (max $QR_MAX_BYTES bytes); share it as a file.", style = MaterialTheme.typography.bodySmall)
+                    Muted("${p.size} bytes: too large for one QR code (max $QR_MAX_BYTES bytes). Share it as a file.")
                 }
-                OutlinedButton({ share(p, "presence-$index.sakshi") }) { Text("Share as file") }
+                OutlinedButton({ share(p, "presence-$index.sakshi") }, Modifier.fillMaxWidth()) {
+                    Icon(painterResource(R.drawable.ic_share), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Share proof file")
+                }
             }
-            msg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -323,21 +535,28 @@ fun VerifyScreen(app: SakshiApp, modifier: Modifier) {
         notes = emptyList()
     }
     Column(modifier.screen().verticalScroll(rememberScrollState())) {
-        Section("Verify a proof") {
-            Text("Checks signatures, chain links and both public anchors. Needs the internet for the anchor lookups only.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton({ pick.launch(arrayOf("*/*")) }) { Text("Open proof file") }
-            Toggle("Accept Bluetooth-only (unranged) proofs", "Strict verifiers reject them: no distance was measured.", allowUnranged) { allowUnranged = it }
+        ScreenHeader("Verify", "Check someone's proof against public anchors")
+        SectionCard {
+            Muted("Checks the signatures, the chain links and both public anchors. Uses the internet only for the two anchor lookups.")
+            Button({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) {
+                Icon(painterResource(R.drawable.ic_file_open), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Open proof file")
+            }
+            SettingRow("Accept Bluetooth-only proofs", "Strict verifiers reject them: no distance was measured.", allowUnranged) { allowUnranged = it }
         }
+        report?.let { r -> ResultBanner(r, notes) }
         bytes?.let { b ->
             val ev = remember(b) { runCatching { inspectProof(b) }.getOrNull() }
-            Section("Contents") {
-                if (ev == null) Text("Not a Sakshi proof file.")
+            SectionCard("Contents", R.drawable.ic_file_open) {
+                if (ev == null) Text("Not a Sakshi proof file.", color = MaterialTheme.colorScheme.error)
                 ev?.forEachIndexed { i, e ->
-                    Field("Evidence", "#$i, ${b.size} bytes")
-                    Field("Prover", short(e.prover) + "…")
-                    Field("Witness", e.witness?.let { short(it) + "…" } ?: "anonymous")
-                    Field("Minute", epochTime(e.epoch))
-                    Field("Distance", if (e.rttNs == unranged()) "UNRANGED" else "${e.rttNs} ns")
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    InfoRow("Evidence", "#$i, ${b.size} bytes")
+                    InfoRow("Prover", short(e.prover) + "…", mono = true)
+                    InfoRow("Witness", e.witness?.let { short(it) + "…" } ?: "anonymous", mono = e.witness != null)
+                    InfoRow("Minute", epochTime(e.epoch))
+                    InfoRow("Distance", if (e.rttNs == unranged()) "not measured (UNRANGED)" else "${e.rttNs} ns")
                 }
                 Button({
                     working = true
@@ -347,21 +566,57 @@ fun VerifyScreen(app: SakshiApp, modifier: Modifier) {
                         report = verifyProof(b, anchors, VerifyPolicy(if (allowUnranged) unranged() else 100uL, 86_400uL, 1u, false))
                         working = false
                     }
-                }, enabled = ev != null && !working) { Text(if (working) "Looking up anchors…" else "Look up anchors and verify") }
+                }, enabled = ev != null && !working, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (working) "Looking up anchors…" else "Look up anchors and verify")
+                }
+                if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
-        report?.let { r ->
-            Section(if (r.ok) "PASS" else "FAIL") {
-                r.reason?.let { Text(it) }
-                r.prover?.let { Field("Prover", short(it) + "…") }
-                r.namedWitnesses.forEach { Field("Witness", short(it) + "…") }
-                r.notBefore?.let { Field("Not before", time(it.toLong())) }
-                r.notAfter?.let { Field("Not after", time(it.toLong())) }
-                r.evidence.forEachIndexed { i, e -> e.error?.let { Field("Evidence #$i", it) } }
-                notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-                Text("Window limit used: 24 h, because Bitcoin confirmation of the anchor-out usually takes hours.", style = MaterialTheme.typography.bodySmall)
+        if (bytes == null) {
+            EmptyState(R.drawable.ic_verified, "No proof opened", "Open a .sakshi file someone shared with you. The verdict uses times this phone looks up itself, never times from the file.")
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun ResultBanner(r: VerifyReport, notes: List<String>) {
+    val c = MaterialTheme.colorScheme
+    val bg = if (r.ok) c.tertiaryContainer else c.errorContainer
+    val fg = if (r.ok) c.onTertiaryContainer else c.onErrorContainer
+    SectionCard(container = bg) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(if (r.ok) R.drawable.ic_check_circle else R.drawable.ic_cancel), null, Modifier.size(36.dp), tint = fg)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(if (r.ok) "PASS" else "FAIL", style = MaterialTheme.typography.headlineSmall, color = fg)
+                Text(if (r.ok) "The proof checks out" else "The proof was rejected", style = MaterialTheme.typography.bodyMedium, color = fg)
             }
         }
+        r.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
+        if (r.notBefore != null || r.notAfter != null) {
+            Surface(shape = MaterialTheme.shapes.medium, color = c.surfaceContainerLowest.copy(alpha = 0.7f)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Muted("Not before")
+                        Text(r.notBefore?.let { time(it.toLong()) } ?: "–", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text("→", style = MaterialTheme.typography.titleLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Muted("Not after")
+                        Text(r.notAfter?.let { time(it.toLong()) } ?: "–", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        r.prover?.let { InfoRow("Prover", short(it) + "…", mono = true) }
+        r.namedWitnesses.forEach { InfoRow("Witness", short(it) + "…", mono = true) }
+        r.evidence.forEachIndexed { i, e -> e.error?.let { InfoRow("Evidence #$i", it) } }
+        notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = fg) }
+        Text(
+            "Window limit used: 24 h, because Bitcoin confirmation of the anchor-out usually takes hours.",
+            style = MaterialTheme.typography.bodySmall, color = fg,
+        )
     }
 }
 
