@@ -20,14 +20,15 @@ the raw CSVs; the conditions behind each label are in
 | BLE handshakes, RTT hints, attacks | `ble-runs.csv`, `ble-rtt.csv` | `eval/run_ble.sh`, `eval/run_attacks.sh` (laptop `blepeer` ↔ phone app) | laptop + phone, under 1 m, line of sight |
 | Failure rate vs distance and walls | `ble-runs.csv`, `ble-rtt.csv` (labels `0.5m-los` … `10m-los`, `2m-wall`, `5m-wall`) | `eval/run_ble.sh <label>` | laptop + phone, phone unplugged |
 | Key-storage save and load times | phone logcat (`SakshiStore`) | the app | phone |
+| Battery, idle vs continuous scan (Table G) | `phone/battery_phone_v2.csv` (plan `battery-24h-20261216T0157Z`), `phone/bt-scanstats-20261217.txt` | `EvalService` plan `idle:60,scan:60` ×13 started with `adb shell am start-foreground-service` (as `eval/run_battery.sh plan`); `eval/analyze.py` | phone unplugged and locked overnight, 16–17 Dec 2026 |
 | Phone side of the same handshakes | `phone/handshakes_phone.csv` | the app's EvalService | phone |
 | Phone anchors | `phone/anchors_phone.csv` | the app | phone, home Wi-Fi |
 | Real anchors end to end | `anchors_e2e.csv`, `e2e-*/` | `eval/anchor_e2e.py start/finish` | laptop, home connection |
 | Advertising address rotation | `adverts.csv` | `eval/run_adverts.sh 30` | laptop scanning the phone |
 | Phone capabilities | screenshot of the Meet screen; `adb shell pm list features` | the app's `RangingSupport` | phone |
 
-All measurements were taken on 12 December 2026 with one phone and one
-laptop. The phone was on a USB cable for the under-1 m runs and the attacks,
+All measurements except the battery run (16–17 December 2026) were taken on
+12 December 2026 with one phone and one laptop. The phone was on a USB cable for the under-1 m runs and the attacks,
 and unplugged for the distance and wall series. Distances were measured by
 the operator with a tape (as instructed; not checked by the author of these
 notes). The wall was interior brick; its thickness and each device's
@@ -228,6 +229,43 @@ shows 3 genuine boundary aborts at signing. Accepting the adjacent epoch
 Hello_A to the confirmed Sign_B (n = 159 completed, all conditions
 pooled).
 
+**Table G. Battery, phone locked overnight** (`EvalService`, idle and a
+continuous filtered `SCAN_MODE_LOW_LATENCY` scan alternating hourly;
+`analyze.py`). Only stretches that were unplugged, screen off, Bluetooth
+fully on and, for scan steps, with the scan registered are counted.
+
+| Step | Mode | Stretch (IST, 17 Dec 2026) | Minutes | mAh | mAh per hour |
+| --- | --- | --- | --- | --- | --- |
+| 19 | idle | 01:39–02:44 | 65.0 | 30 | 28 |
+| 20 | scan | 02:44–04:00 | 76.7 | 25 | 20 |
+| 21 | idle | 04:00–05:00 | 60.0 | 20 | 20 |
+| 22 | scan | 05:00–06:00 | 60.0 | 25 | 25 |
+| 23 | idle | 06:00–07:01 | 60.1 | 15 | 15 |
+| 24 | scan | 07:01–07:34 | 33.1 | 20 | 36 |
+| all | idle | | 185 | 65 | 21.1 |
+| all | scan | | 170 | 70 | 24.7 |
+
+Android's Bluetooth statistics confirm the scan steps ran in LOW_LATENCY
+mode for their whole length with no suspension (for example 02:44:15 to
+04:00:59 and 05:00:59 to 06:00:59) and found no matching device. Bluetooth
+stayed on all night. The phone was in deep sleep, so the service sampled
+only 3 to 9 times an hour; drain is taken from the first and last sample of
+each stretch.
+
+The scan steps used 3.6 mAh/h more than the idle steps. That is within the
+resolution of the measurement: the phone's charge counter moves in 5 mAh
+steps, so each stretch's figure can be off by up to 5 mAh, about ±5 mAh/h
+on each pooled rate. The idle hours also drifted down through the night
+(28, 20, 15 mAh/h). On this phone, with the screen off and no Sakshi device
+in range, a continuous filtered scan cost too little to separate from idle;
+the data put it below about 14 mAh/h, about 0.3 % of the 5,000 mAh battery
+per hour. The filter runs in the Bluetooth controller, so with nothing
+matching the main processor is not woken. The run does not cover a scan
+with matching devices nearby (each match wakes the processor), the screen
+on, advertising or the Meet screen (advertise and scan), or other phones.
+A day-long log with the phone in normal use (14 and 16 December) gave only
+short stretches right after use and is not used.
+
 ### What the prototype does not show (replace the list)
 
 - **Secure distance.** No ranging exchange inside the handshake. Every
@@ -237,7 +275,10 @@ pooled).
   second device. Where the link actually stops (beyond 5 m behind a wall)
   was not found.
 - **Phone-to-phone.** Not run; needs a second phone.
-- **Battery.** Not measured.
+- **Battery beyond one case.** Measured only for a filtered scan with the
+  screen off and nothing matching in range (Table G), where its cost could
+  not be separated from idle. Scanning among other Sakshi devices, with the
+  screen on, and advertising were not measured.
 - **Formal proof.** The Tamarin model was updated for wire version 2 but
   has not been run.
 - **Independent review.** None.
@@ -471,7 +512,10 @@ measured.
   bound to the first device that writes, and ignores writes from others.
   Wrong-epoch Hellos are rejected before any signature work (26 of 26
   measured). Rate limiting is not implemented.
-- **Battery.** Not measured.
+- **Battery.** A continuous filtered scan with the screen off and nothing
+  matching in range cost no more than idle within the counter's
+  resolution: 24.7 against 21.1 mAh/h, so below about 14 mAh/h (Table G).
+  Scanning near other Sakshi devices and advertising were not measured.
 
 ---
 
@@ -491,7 +535,8 @@ measured.
   runs per condition, line of sight to 10 m and one interior brick wall to
   5 m, in one building; the wall's thickness was not recorded. Other phones,
   phone-to-phone handshakes and the range limit were not measured. Battery
-  cost was not measured.
+  was measured for one case only: a filtered scan, screen off, nothing
+  matching in range, one night.
 - **The relay is simulated.** The relay experiment delays messages in
   software; it shows what the hint does, not how real relay hardware
   performs.
@@ -587,7 +632,7 @@ measured.
 | Item | Why | How to measure |
 | --- | --- | --- |
 | Range limit (where handshakes stop), other buildings, other wall materials (concrete, plasterboard) | 10 m behind the wall was not attempted | `eval/run_ble.sh 10m-wall` |
-| Battery drain per hour of scanning | three attempts (12–14 Dec 2026), none gave a clean hour: the phone was plugged in or the screen was on for most of the first two, and in the overnight run Bluetooth was switched off at 01:25 through the system UI, so the scan steps never scanned (see `eval/results/conditions.md`) | `eval/run_battery.sh plan idle:60,scan:60,idle:60,scan:60` with Bluetooth on, phone unplugged and locked; the v2 log records the adapter state and whether the scan is registered |
+| Battery cost of scanning near other Sakshi devices, with the screen on, and of advertising (Meet screen) | only a filtered scan with the screen off and nothing in range was measured (Table G); earlier attempts on 12–14 Dec failed (plugged in, screen on, or Bluetooth switched off overnight; `eval/results/conditions.md`) | `eval/run_battery.sh plan idle:60,scan:60,...` overnight with a second device advertising the Sakshi service in range; for advertising, a `meet` plan after removing the partial wake lock `EvalService` holds in that mode (it keeps the CPU awake for laptop tests) |
 | UWB / Channel Sounding ranging | not integrated; needs two capable phones | – |
 | Phone-to-phone handshake | needs a second phone | the app's Meet screen on both |
 | Hybrid proof file with real hints | not run | `anchor_e2e.py` with `sakshi-dev new --hybrid` |

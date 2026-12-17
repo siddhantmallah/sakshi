@@ -1,0 +1,75 @@
+# From adb shell dumpsys bluetooth_manager on SM-S948B, pulled 2026-12-17 07:46 IST (times IST). Device name and addresses omitted.
+Bluetooth Activity History:
+  TIMESTAMP          ACTION/STATE     DETAILS                                            
+  ------------------ ---------------- ---------------------------------------------------
+  12-15 15:33:55.903 Enable           SYSTEM_BOOT (android)                              
+        +    0ms     BLE_TURNING_ON                                                      
+        +-4302ms     BLE_ON                                                              
+        +-4290ms     TURNING_ON                                                          
+        +-3851ms     ON                                                                  
+  12-15 20:09:36.360 Disable          APPLICATION_REQUEST (com.android.systemui)         
+        +    1ms     TURNING_OFF                                                         
+        +  113ms     BLE_ON                                                              
+  12-15 20:09:39.972 DisableBle       APPLICATION_REQUEST (com.samsung.android.mcfserver)
+        +    0ms     BLE_TURNING_OFF                                                     
+        +  501ms     OFF                                                                 
+  12-15 20:21:12.521 EnableBle        APPLICATION_REQUEST (com.samsung.android.mcfserver)
+        +    0ms     BLE_TURNING_ON                                                      
+        + 2664ms     BLE_ON                                                              
+
+# org.sakshi.app scan statistics (Bluetooth stack up since the 2026-12-15 15:33 boot):
+  [6/6] org.sakshi.app (Registered):
+    Scanner ID: ScannerId(3), UUID: e5b6c884-ab33-48b7-86cd-68887a0dee84
+    Scans:
+      STARTED STOPPED ACTIVE                 SUSPEND  FREEZE   TOTAL                  WEIGHTED_TOTAL_COST
+      ------- ------- ---------------------- -------- -------- ---------------------- -------------------
+      12      11      12h 9m 0s (43740710ms) 0s (0ms) 0s (0ms) 12h 9m 0s (43740710ms) 43740710
+    Scans per mode:
+               OPPORTUNISTIC LOW_POWER BALANCED LOW_LATENCY            AMBIENT_DISCOVERY CUSTOM  
+      -------- ------------- --------- -------- ---------------------- ----------------- --------
+      COUNTER  0             0         0        12                     0                 0       
+      DURATION 0s (0ms)      0s (0ms)  0s (0ms) 12h 9m 0s (43740710ms) 0s (0ms)          0s (0ms)
+    Number of results:
+      CALLBACK_TYPE SCREEN_OFF SCREEN_ON TOTAL
+      ------------- ---------- --------- -----
+      ALL_MATCHES   0          0         0
+    Current Consumption Severities:
+      WINDOW(H) SEVERITY AVG/HR TOTAL
+      --------- -------- ------ -----
+      1         NORMAL   0      0    
+      4         NORMAL   0      0    
+      8         NORMAL   0      0
+    Last 5 scans:
+      [12-16 20:31:06.876 --> 12-16 21:31:06.908] Duration: 1h 0m 0s (3600032ms)
+      (Forced) (Filter: 1) Results(scr_off/scr_on/total): (0 / 0 / 0) | ScannerId(2) |  pid: (17362) CB Regular Scan
+        App Importance: Foreground Service
+          SCAN_MODE   CALLBACK_TYPE RESULT_TYPE DELAY_MS MATCH_MODE NUM_MATCHES LEGACY PHY RSSI SCAN_TYPE
+          ----------- ------------- ----------- -------- ---------- ----------- ------ --- ---- ---------
+          LOW_LATENCY ALL_MATCHES   FULL        0        AGGRESSIVE FEW         true   1M  -128 ACTIVE
+          -- BluetoothLeScanFilter[ ServiceUuid=7e3a0001-5a6b-4b53-8a4b-53414b534849 ]
+      [12-16 22:31:16.336 --> 12-16 23:31:16.356] Duration: 1h 0m 0s (3600020ms)
+      (Forced) (Filter: 1) Results(scr_off/scr_on/total): (0 / 0 / 0) | ScannerId(3) |  pid: (17362) CB Regular Scan
+        App Importance: Foreground Service
+          SCAN_MODE   CALLBACK_TYPE RESULT_TYPE DELAY_MS MATCH_MODE NUM_MATCHES LEGACY PHY RSSI SCAN_TYPE
+          ----------- ------------- ----------- -------- ---------- ----------- ------ --- ---- ---------
+          LOW_LATENCY ALL_MATCHES   FULL        0        AGGRESSIVE FEW         true   1M  -128 ACTIVE
+          -- BluetoothLeScanFilter[ ServiceUuid=7e3a0001-5a6b-4b53-8a4b-53414b534849 ]
+      [12-17 00:34:59.142 --> 12-17 01:39:13.351] Duration: 1h 4m 14s (3854209ms)
+      (Forced) (Filter: 1) Results(scr_off/scr_on/total): (0 / 0 / 0) | ScannerId(2) |  pid: (17362) CB Regular Scan
+        App Importance: Foreground Service
+          SCAN_MODE   CALLBACK_TYPE RESULT_TYPE DELAY_MS MATCH_MODE NUM_MATCHES LEGACY PHY RSSI SCAN_TYPE
+          ----------- ------------- ----------- -------- ---------- ----------- ------ --- ---- ---------
+          LOW_LATENCY ALL_MATCHES   FULL        0        AGGRESSIVE FEW         true   1M  -128 ACTIVE
+          -- BluetoothLeScanFilter[ ServiceUuid=7e3a0001-5a6b-4b53-8a4b-53414b534849 ]
+      [12-17 02:44:15.132 --> 12-17 04:00:59.593] Duration: 1h 16m 44s (4604461ms)
+      (Filter: 1) Results(scr_off/scr_on/total): (0 / 0 / 0) | ScannerId(2) |  pid: (17362) CB Regular Scan
+        App Importance: Foreground Service
+          SCAN_MODE   CALLBACK_TYPE RESULT_TYPE DELAY_MS MATCH_MODE NUM_MATCHES LEGACY PHY RSSI SCAN_TYPE
+          ----------- ------------- ----------- -------- ---------- ----------- ------ --- ---- ---------
+          LOW_LATENCY ALL_MATCHES   FULL        0        AGGRESSIVE FEW         true   1M  -128 ACTIVE
+          -- BluetoothLeScanFilter[ ServiceUuid=7e3a0001-5a6b-4b53-8a4b-53414b534849 ]
+      [12-17 05:00:59.613 --> 12-17 06:00:59.616] Duration: 1h 0m 0s (3600003ms)
+      (Filter: 1) Results(scr_off/scr_on/total): (0 / 0 / 0) | ScannerId(3) |  pid: (17362) CB Regular Scan
+        App Importance: Foreground Service
+          SCAN_MODE   CALLBACK_TYPE RESULT_TYPE DELAY_MS MATCH_MODE NUM_MATCHES LEGACY PHY RSSI SCAN_TYPE
+          ----------- ------------- ----------- -------- ---------- ----------- ------ --- ---- ---------

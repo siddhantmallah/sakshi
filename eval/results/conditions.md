@@ -78,3 +78,11 @@ The v1 log had no adapter-state column; `analyze.py` excludes the
 Bluetooth-off window by hand. `battery_phone_v2.csv` (from 14 Dec) logs
 the adapter state and whether the scan is registered, and the scan is
 re-registered if Bluetooth comes back on mid-run.
+| battery-day-20261214T0321Z-1..30 | day log, 30 min idle / 30 min scan, phone in normal use 08:51-23:59. Bluetooth on and scan registered in every sample, but clean stretches were 1-22 min and followed use (33-39 °C) | no |
+| battery-24h-20261216T0157Z-1..24 | 60 min idle / 60 min scan from 07:27 on 16 Dec; stopped at 07:46 on 17 Dec. Bluetooth stayed on (history in `results/phone/bt-scanstats-20261217.txt`; last switch before the run was at 01:15 on 16 Dec). Steps 19-24 (01:39-07:34 on 17 Dec) are clean: phone locked, unplugged, still. Bluetooth statistics show each scan step ran LOW_LATENCY for its whole length, no suspension, 0 results | steps 19-24 (Table G) |
+
+The service sampled only 3-9 times per hour in deep sleep; the drain is
+taken from the first and last sample of each stretch. The 47 min
+unplugged screen-off stretch of the 12 Dec `ble` responder run (128 mAh/h)
+held a partial wake lock and handled handshakes; its conditions were not
+controlled and it is not reported.

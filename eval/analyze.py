@@ -7,6 +7,7 @@ Percentiles use the 'inclusive' method of statistics.quantiles.
 """
 import csv
 import glob
+import re
 import os
 import statistics as st
 from collections import defaultdict
@@ -193,6 +194,9 @@ BT_NOT_ON_MS = [
 ]
 
 
+POOL_MIN_MINUTES = 30
+
+
 def clean(r, mode):
     """Usable for a drain figure: unplugged, screen off, Bluetooth fully on
     and, in scan mode, the scan registered."""
@@ -226,6 +230,7 @@ def battery():
         print("\n| Run | Mode | samples | unplugged | screen on | longest clean stretch, min | "
               "charge used in it, mAh | mAh per hour | mean temp °C |")
         print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        pool = defaultdict(lambda: [0.0, 0.0, 0])  # (plan, mode) -> [mAh, h, stretches]
         for (run, mode), rr in g.items():
             best, cur = [], []
             for r in rr:
@@ -243,10 +248,23 @@ def battery():
                 temp = st.mean(int(r["temp_decic"]) for r in best) / 10
                 print(f"| {run} | {mode} | {len(rr)} | {unpl} | {scr} | {mins:.1f} | {used:.0f} | "
                       f"{used / (mins / 60):.0f} | {temp:.1f} |")
+                m = re.match(r"(.*)-\d+-" + re.escape(mode) + "$", run)
+                if m and mins >= POOL_MIN_MINUTES:
+                    p = pool[(m.group(1), mode)]
+                    p[0] += used
+                    p[1] += mins / 60
+                    p[2] += 1
             else:
                 print(f"| {run} | {mode} | {len(rr)} | {unpl} | {scr} | none | – | – | – |")
         print("\nThe charge counter moves in 5,000 µAh steps on the SM-S948B, so a stretch "
               "needs to be long for the per-hour figure to mean anything.")
+        if pool:
+            print(f"\nPooled per plan over clean stretches of at least {POOL_MIN_MINUTES} min "
+                  "(total charge / total time):\n")
+            print("| Plan | Mode | stretches | hours | mAh | mAh per hour |")
+            print("| --- | --- | --- | --- | --- | --- |")
+            for (plan, mode), (mah, h, n) in sorted(pool.items()):
+                print(f"| {plan} | {mode} | {n} | {h:.2f} | {mah:.0f} | {mah / h:.1f} |")
 
 
 def adverts():

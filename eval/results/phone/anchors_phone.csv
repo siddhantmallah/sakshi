@@ -14,3 +14,5 @@ ts_utc_ms,kind,ok,latency_ms,detail
 1797096731057,drand_fetch,true,1104,round 34764455 age 2s
 1797097152469,ots_submit,true,5230,2 calendars
 1797166538555,drand_fetch,true,1328,round 34787724 age 2s
+1797226013958,drand_fetch,true,2502,round 34807549 age 2s
+1797345102919,drand_fetch,true,2208,round 34847245 age 3s
