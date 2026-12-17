@@ -12,7 +12,7 @@ first line names the device, OS, date and the script that produced it.
 | Verify any proof against real anchors | `fetch_anchors.py` + `sakshi verify` | internet | anchor table |
 | BLE handshake latency, bytes, failure rate vs distance/wall | `run_ble.sh LABEL [--hybrid]` | phone + laptop placed at the distance | `ble-runs.csv`, `ble-rtt.csv` |
 | Attacks: replay, wrong epoch, tampered head, relay delay | `run_attacks.sh` | phone + laptop | `ble-runs.csv` |
-| Battery per hour of scanning vs idle | `run_battery.sh scan 60`, `idle 60`, `pull` | phone UNPLUGGED for an hour each | `phone/battery_phone.csv` |
+| Battery per hour of scanning vs idle | `run_battery.sh plan idle:60,scan:60,...` (start before bed), then `pull` | phone unplugged, locked and still overnight, Bluetooth on (no bedtime routine that turns it off) | `phone/battery_phone_v2.csv` (adapter state and scan registration logged per sample; v1 file has neither) |
 | Advertising address rotation | `run_adverts.sh 60` | phone in responder mode | `adverts.csv` |
 | Phone-side handshake log | (written by the app) `run_battery.sh pull` | phone | `phone/handshakes_phone.csv` |
 
