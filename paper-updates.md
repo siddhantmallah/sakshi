@@ -639,3 +639,54 @@ measured.
 | Tamarin results | tool not installed (no WSL) | `tamarin/README.md` |
 | Link-layer bytes, retransmissions | needs a BLE sniffer | – |
 | QR scanning reliability near 2,953 bytes | not attempted | – |
+
+---
+
+## 8. Identifying the witness and asking later (stage 1, 17 December 2026)
+
+Not yet in `Sakshi-paper-IEEE.tex`. Suggested place: a paragraph in 10.4
+and a sentence in 8.5 (consent).
+
+**Problem.** An encounter shows only the peer's pseudonym for that minute,
+so the owner cannot tell who it was with, and a witness counted only if
+they had chosen in advance to send their opening at the meeting.
+
+**Contact cards (SPEC 5.7).** After the record is committed, each side may
+send a card it wrote itself (name, organisation, contact; 64, 64 and 128
+bytes at most). The card is sealed with ChaCha20-Poly1305 under
+`H("sakshi/v2/card", channel_key)`, with the record digest as associated
+data and one nonce per direction. It is never part of a record or a proof
+and proves nothing about the name. Over Bluetooth it travels as control
+messages `A0 21` and `A0 22` (end of extras) after the commit.
+
+**Asking later (SPEC 5.8).** A request names one record by digest and is
+signed with the requester's ephemeral key from that record (141 bytes). The
+witness's device answers only for a record it holds and only to the other
+party, after its owner agrees; the response carries the opening (238 bytes
+classical in the test below), which the requester checks against the
+record, including the ML-DSA key in a hybrid record. Requests and responses
+travel over any channel. The response is not encrypted.
+
+**Tests.** 9 new (54 in all): 8 in `tests/witness.rs`, mostly attacks
+(card moved to another encounter, wrong key, reflected, bit flips; forged
+requester, stolen pseudonym, wrong record, wrong epoch, wrong-person or
+stale opening, truncation), and one FFI end-to-end test.
+
+**Functional check on the devices** (17 December 2026; SM-S948B and the
+laptop, `blepeer --card`, a scratch copy of the laptop state; a check that
+it works, not a measurement):
+
+- 3 of 3 Bluetooth meetings exchanged cards both ways: the laptop opened the
+  phone's card each time, and the phone listed the meetings under the
+  laptop's card name.
+- The phone asked the laptop to be named for an existing encounter; the
+  laptop matched the request to its own record and answered; the phone
+  accepted the reply. A newly created identity refused the same request.
+- The laptop asked the phone; the app showed the request with the meeting's
+  time, and after "Agree and send" the laptop accepted the reply and named
+  the phone's identity key.
+
+**Limits.** A card is self-asserted. The response is readable by whoever
+carries it. Being named still reveals one long-term key, so proofs that
+name the same witness can be linked. Verified identity (credentials from an
+issuer the verifier trusts) and unlinkable naming are stage 2 and 3 work.

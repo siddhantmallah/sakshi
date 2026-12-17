@@ -9,6 +9,11 @@ import uniffi.sakshi_ffi.SakshiDevice
 import uniffi.sakshi_ffi.unranged
 import java.io.File
 
+/** A contact card (SPEC 5.7): self-asserted, local only, never in a proof. */
+data class Card(val name: String, val org: String, val contact: String) {
+    fun title() = name.ifBlank { org }.ifBlank { contact }
+}
+
 /** Local-only metadata about one encounter; never part of a signed record. */
 data class EncounterMeta(
     val index: Long,
@@ -30,6 +35,8 @@ class Repo(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("sakshi", Context.MODE_PRIVATE)
     private val metaFile = File(dir, "encounters.jsonl")
     private val openingsDir = File(dir, "openings").apply { mkdirs() }
+    /** My card, the cards people gave me and requests I sent, encrypted. */
+    private val cardsFile = File(dir, "cards.json.enc")
 
     private val _device = MutableStateFlow<SakshiDevice?>(null)
     val device: StateFlow<SakshiDevice?> = _device
@@ -122,4 +129,57 @@ class Repo(private val ctx: Context) {
 
     fun witnessOpening(index: Long): ByteArray? =
         File(openingsDir, "$index.bin").takeIf { it.exists() }?.readBytes()
+
+    // ---- contact cards and witness requests (SPEC 5.7, 5.8) ----
+
+    private var cardsCache: JSONObject? = null
+
+    @Synchronized
+    private fun cards(): JSONObject {
+        cardsCache?.let { return it }
+        val o = if (cardsFile.exists()) JSONObject(String(SecureStore.decrypt(cardsFile.readBytes()))) else JSONObject()
+        if (!o.has("peers")) o.put("peers", JSONObject())
+        if (!o.has("requests")) o.put("requests", JSONObject())
+        cardsCache = o
+        return o
+    }
+
+    @Synchronized
+    private fun saveCards() {
+        val tmp = File(dir, "cards.json.enc.tmp")
+        tmp.writeBytes(SecureStore.encrypt(cards().toString().toByteArray()))
+        tmp.renameTo(cardsFile)
+        version.value++
+    }
+
+    private fun JSONObject.toCard() = Card(optString("name"), optString("org"), optString("contact"))
+    private fun Card.toJson() = JSONObject().put("name", name).put("org", org).put("contact", contact)
+
+    var myCard: Card?
+        get() = cards().optJSONObject("me")?.toCard()
+        set(v) {
+            synchronized(this) { if (v == null) cards().remove("me") else cards().put("me", v.toJson()) }
+            saveCards()
+        }
+
+    /** Hand my card to people I meet, after each handshake. */
+    var shareCard: Boolean
+        get() = prefs.getBoolean("share_card", false)
+        set(v) { prefs.edit().putBoolean("share_card", v).apply(); version.value++ }
+
+    fun peerCard(index: Long): Card? = cards().getJSONObject("peers").optJSONObject(index.toString())?.toCard()
+
+    fun savePeerCard(index: Long, c: Card) {
+        synchronized(this) { cards().getJSONObject("peers").put(index.toString(), c.toJson()) }
+        saveCards()
+    }
+
+    /** When I last asked the peer of `index` to be named, in unix ms. */
+    fun requestedAt(index: Long): Long? =
+        cards().getJSONObject("requests").optLong(index.toString(), -1).takeIf { it >= 0 }
+
+    fun markRequested(index: Long) {
+        synchronized(this) { cards().getJSONObject("requests").put(index.toString(), System.currentTimeMillis()) }
+        saveCards()
+    }
 }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -65,6 +67,7 @@ import kotlinx.coroutines.withContext
 import org.sakshi.app.MainActivity
 import org.sakshi.app.R
 import org.sakshi.app.SakshiApp
+import org.sakshi.app.data.Card
 import org.sakshi.app.anchors.Anchors
 import org.sakshi.app.data.SecureStore
 import uniffi.sakshi_ffi.AnchorKind
@@ -72,6 +75,7 @@ import uniffi.sakshi_ffi.AnchorTime
 import uniffi.sakshi_ffi.SakshiException
 import uniffi.sakshi_ffi.VerifyPolicy
 import uniffi.sakshi_ffi.VerifyReport
+import uniffi.sakshi_ffi.checkContactCard
 import uniffi.sakshi_ffi.inspectProof
 import uniffi.sakshi_ffi.unranged
 import uniffi.sakshi_ffi.verifyProof
@@ -79,6 +83,21 @@ import uniffi.sakshi_ffi.wireVersion
 import java.io.File
 
 private fun Modifier.screen() = this.fillMaxSize().padding(horizontal = 20.dp)
+
+/** Share bytes as a file through the system share sheet. */
+fun shareBytes(ctx: android.content.Context, bytes: ByteArray, name: String, text: String? = null) {
+    val dir = File(ctx.cacheDir, "proofs").apply { mkdirs() }
+    val f = File(dir, name).apply { writeBytes(bytes) }
+    val uri = FileProvider.getUriForFile(ctx, "org.sakshi.app.files", f)
+    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+        type = "application/octet-stream"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        text?.let { putExtra(Intent.EXTRA_TEXT, it) }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }, "Share"))
+}
+
+private const val OPEN_IN_SAKSHI = "Open the attached file in Sakshi: Encounters, then \"Open request or reply\"."
 
 private fun fromHex(s: String): ByteArray =
     s.filter { it.isLetterOrDigit() }.chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
@@ -195,13 +214,14 @@ fun IdentityScreen(app: SakshiApp, modifier: Modifier) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(keyInfo, Tone.Good, R.drawable.ic_lock)
                 Pill("Wire v${wireVersion()}", Tone.Neutral)
-                if (d.isHybrid()) Pill("Post-quantum hybrid", Tone.Info)
+                if (d.isHybrid()) Pill("Post-quantum hybrid", Tone.Neutral)
             }
             if (d.isHybrid()) {
                 Text("Post-quantum fingerprint", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Mono(hex(d.pqFingerprint()).chunked(16).joinToString(" "))
             }
         }
+        MyCardSection(app)
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(d.chainLen().toString(), "chain entries", Modifier.weight(1f))
             StatTile(anchors.count { it.kind == "beacon" }.toString(), "beacons", Modifier.weight(1f))
@@ -225,9 +245,63 @@ fun IdentityScreen(app: SakshiApp, modifier: Modifier) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingRow("Hybrid post-quantum signatures", "Used when both phones have it on.", d.isHybrid()) { app.repo.hybrid = it }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingRow("Let people I meet name me as witness", "Sends them your opening for that minute after each meeting.", app.repo.shareOpening) { app.repo.shareOpening = it }
+            SettingRow(
+                "Name me as witness at every meeting",
+                "Sends your opening for that minute straight after each meeting. If off, people can ask you later and you decide each time.",
+                app.repo.shareOpening,
+            ) { app.repo.shareOpening = it }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun MyCardSection(app: SakshiApp) {
+    val v by app.repo.version.collectAsState()
+    val card = remember(v) { app.repo.myCard }
+    var editing by remember { mutableStateOf(false) }
+    var name by remember(card) { mutableStateOf(card?.name ?: "") }
+    var org by remember(card) { mutableStateOf(card?.org ?: "") }
+    var contact by remember(card) { mutableStateOf(card?.contact ?: "") }
+    var err by remember { mutableStateOf<String?>(null) }
+    SectionCard("My contact card", R.drawable.ic_person) {
+        Muted("Given to people you meet, after the handshake, if you turn sharing on. It is what you say about yourself: nobody checks it, and it never goes into a proof.")
+        if (editing) {
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
+            OutlinedTextField(org, { org = it }, Modifier.fillMaxWidth(), label = { Text("Organisation (optional)") }, singleLine = true)
+            OutlinedTextField(contact, { contact = it }, Modifier.fillMaxWidth(), label = { Text("How to reach you (optional)") }, singleLine = true)
+            err?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({
+                    err = when {
+                        name.isBlank() -> "Add a name."
+                        runCatching { checkContactCard(name, org, contact) }.isFailure ->
+                            "Too long: name and organisation up to 64 bytes, contact up to 128."
+                        else -> {
+                            app.repo.myCard = Card(name.trim(), org.trim(), contact.trim())
+                            editing = false
+                            null
+                        }
+                    }
+                }) { Text("Save") }
+                TextButton({ editing = false; err = null }) { Text("Cancel") }
+            }
+        } else {
+            if (card == null) {
+                Muted("No card yet.")
+            } else {
+                Text(card.name, style = MaterialTheme.typography.titleSmall)
+                if (card.org.isNotBlank()) Text(card.org, style = MaterialTheme.typography.bodyMedium)
+                if (card.contact.isNotBlank()) Muted(card.contact)
+            }
+            FilledTonalButton({ editing = true }) { Text(if (card == null) "Create my card" else "Edit") }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingRow(
+            "Share my card when I meet someone",
+            if (card == null) "Create a card first." else "Sent encrypted to the person you meet, after each handshake.",
+            app.repo.shareCard && card != null,
+        ) { if (card != null) app.repo.shareCard = it }
     }
 }
 
@@ -382,6 +456,7 @@ fun EncountersScreen(app: SakshiApp, modifier: Modifier, open: (Long) -> Unit) {
                 "Encounters",
                 when (records.size) { 0 -> "No meetings yet"; 1 -> "1 meeting recorded"; else -> "${records.size} meetings recorded" },
             )
+            WitnessInbox(app)
         }
         if (records.isEmpty()) {
             item { EmptyState(R.drawable.ic_people, "No encounters yet", "Meet someone with Sakshi and your signed record of the meeting appears here.") }
@@ -389,6 +464,7 @@ fun EncountersScreen(app: SakshiApp, modifier: Modifier, open: (Long) -> Unit) {
         items(records) { r ->
             val m = meta[r.index.toLong()]
             val named = app.repo.witnessOpening(r.index.toLong()) != null
+            val peer = app.repo.peerCard(r.index.toLong())
             Card(
                 Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { open(r.index.toLong()) },
                 shape = MaterialTheme.shapes.large,
@@ -398,8 +474,8 @@ fun EncountersScreen(app: SakshiApp, modifier: Modifier, open: (Long) -> Unit) {
                     Identicon(r.peerPseudonym, 44.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(epochFriendly(r.epoch), style = MaterialTheme.typography.titleSmall)
-                        Muted("with ${short(r.peerPseudonym)} · ${if (r.myRole == "A") "you started" else "they started"}")
+                        Text(peer?.title() ?: "Unnamed · ${short(r.peerPseudonym)}", style = MaterialTheme.typography.titleSmall)
+                        Muted(listOfNotNull(epochFriendly(r.epoch), peer?.org?.takeIf { it.isNotBlank() && it != peer.title() }).joinToString(" · "))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (r.unranged) {
                                 Pill("Bluetooth only", Tone.Warn)
@@ -427,26 +503,28 @@ fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back:
     val r = remember(v) { d.records().firstOrNull { it.index.toLong() == index } } ?: return
     var proof by remember { mutableStateOf<ByteArray?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
-    val importOpening = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    var witnessMsg by remember { mutableStateOf<String?>(null) }
+    // Accepts a witness reply (SPEC 5.8) or, as before, a bare opening file.
+    val importReply = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
         val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-        msg = try {
-            val who = d.checkWitnessOpening(index.toULong(), bytes)
-            app.repo.saveWitnessOpening(index, bytes)
-            "Witness ${short(who)}… added."
-        } catch (e: SakshiException) { "Not accepted: ${e.message}" }
+        witnessMsg = try {
+            if (isMagic(bytes, "SKWR")) {
+                val ok = d.acceptWitnessResponse(bytes)
+                if (ok.recordIndex.toLong() != index) error("this reply is for encounter #${ok.recordIndex}")
+                app.repo.saveWitnessOpening(index, ok.opening)
+                "Witness ${short(ok.witnessId)}… is now named."
+            } else {
+                val who = d.checkWitnessOpening(index.toULong(), bytes)
+                app.repo.saveWitnessOpening(index, bytes)
+                "Witness ${short(who)}… is now named."
+            }
+        } catch (e: Exception) { "Not accepted: ${e.message}" }
     }
-    fun share(bytes: ByteArray, name: String) {
-        val dir = File(ctx.cacheDir, "proofs").apply { mkdirs() }
-        val f = File(dir, name).apply { writeBytes(bytes) }
-        val uri = FileProvider.getUriForFile(ctx, "org.sakshi.app.files", f)
-        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = "application/octet-stream"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }, "Share"))
-    }
+    fun share(bytes: ByteArray, name: String) = shareBytes(ctx, bytes, name)
     val named = app.repo.witnessOpening(index) != null
+    val peer = remember(v) { app.repo.peerCard(index) }
+    val requested = remember(v) { app.repo.requestedAt(index) }
     Column(modifier.screen().verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(painterResource(R.drawable.ic_arrow_back), "Back to encounters") }
@@ -457,9 +535,12 @@ fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back:
                 Identicon(r.peerPseudonym, 52.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(epochFriendly(r.epoch), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(peer?.title() ?: "Unnamed person", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    peer?.org?.takeIf { it.isNotBlank() && it != peer.title() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                     Text(
-                        "with ${short(r.peerPseudonym)}… · ${if (r.myRole == "A") "you started" else "they started"}",
+                        "${epochFriendly(r.epoch)} · ${if (r.myRole == "A") "you started" else "they started"}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
@@ -467,25 +548,45 @@ fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back:
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (r.unranged) Pill("Bluetooth only (UNRANGED)", Tone.Warn) else Pill("Ranged", Tone.Good)
                 Pill(if (named) "Named witness" else "Anonymous witness", if (named) Tone.Good else Tone.Neutral)
-                if (r.hybrid) Pill("Post-quantum", Tone.Info)
+                if (r.hybrid) Pill("Post-quantum", Tone.Neutral)
             }
         }
         SectionCard("Details") {
             InfoRow("Minute", epochTime(r.epoch))
             InfoRow("Your role", if (r.myRole == "A") "initiator" else "responder")
             InfoRow("Their pseudonym", short(r.peerPseudonym) + "…", mono = true)
+            peer?.contact?.takeIf { it.isNotBlank() }?.let { InfoRow("Their contact", it) }
+            InfoRow("Contact card", if (peer == null) "none received" else "their own words, not checked")
             InfoRow("Distance", if (r.unranged) "not measured (Bluetooth only)" else "${r.rttNs} ns round trip")
             InfoRow("Record size", "${r.sizeBytes} bytes")
         }
         SectionCard("Witness", R.drawable.ic_people) {
-            Muted(
-                if (named) "The other person agreed to be named. Their opening is attached to this encounter."
-                else "A proof counts only named witnesses. Ask the other person to share their opening for this encounter, then import it.",
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton({ importOpening.launch(arrayOf("*/*")) }) { Text("Import theirs") }
-                OutlinedButton({ share(d.openingForRecord(index.toULong()), "opening-$index.sakshi-opening") }) { Text("Share mine") }
+            if (named) {
+                Muted("${peer?.title() ?: "The other person"} agreed to be named. Their opening is attached to this encounter and goes into your proofs.")
+            } else {
+                Muted(
+                    "A proof counts only named witnesses. Ask ${peer?.title() ?: "the other person"} to confirm: send the request through any app, " +
+                        "they open it in Sakshi and decide, and you import their reply here. Only their phone can answer it.",
+                )
+                requested?.let { Muted("Last asked ${ago((System.currentTimeMillis() - it) / 1000)}.") }
+                Button({
+                    witnessMsg = null
+                    runCatching { d.witnessRequest(index.toULong()) }
+                        .onSuccess {
+                            app.repo.markRequested(index)
+                            shareBytes(
+                                ctx, it, "witness-request-$index.sakshi-wreq",
+                                "Sakshi witness request for our meeting on ${epochFriendly(r.epoch)}. $OPEN_IN_SAKSHI",
+                            )
+                        }
+                        .onFailure { e -> witnessMsg = "Could not make a request: ${e.message}" }
+                }, Modifier.fillMaxWidth()) { Text(if (requested == null) "Ask to be my witness" else "Ask again") }
+                FilledTonalButton({ importReply.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Import their reply") }
             }
+            OutlinedButton({ share(d.openingForRecord(index.toULong()), "opening-$index.sakshi-opening") }, Modifier.fillMaxWidth()) {
+                Text("Name myself as their witness")
+            }
+            witnessMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         SectionCard("Proof", R.drawable.ic_verified) {
             Muted("A proof file shows this meeting to a verifier you choose. It contains no location.")
@@ -514,6 +615,86 @@ fun EncounterDetailScreen(app: SakshiApp, index: Long, modifier: Modifier, back:
             msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+private fun isMagic(b: ByteArray, m: String) = b.size >= 4 && String(b, 0, 4, Charsets.US_ASCII) == m
+
+private sealed interface Inbox {
+    data class Request(val bytes: ByteArray, val index: Long, val epoch: ULong) : Inbox
+    data class Notice(val title: String, val body: String) : Inbox
+}
+
+/** Open a witness request (someone asks me) or a reply (someone answered me). */
+@Composable
+private fun WitnessInbox(app: SakshiApp) {
+    val ctx = LocalContext.current
+    val d = app.repo.device.collectAsState().value ?: return
+    var item by remember { mutableStateOf<Inbox?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        item = when {
+            isMagic(bytes, "SKWQ") -> runCatching { d.checkWitnessRequest(bytes) }.fold(
+                { Inbox.Request(bytes, it.recordIndex.toLong(), it.epoch) },
+                {
+                    Inbox.Notice(
+                        "Not for you",
+                        "This request does not match any encounter on this phone, or it was not sent by the person you met. Nothing was shared.",
+                    )
+                },
+            )
+            isMagic(bytes, "SKWR") -> runCatching { d.acceptWitnessResponse(bytes) }.fold(
+                { ok ->
+                    val i = ok.recordIndex.toLong()
+                    app.repo.saveWitnessOpening(i, ok.opening)
+                    val who = app.repo.peerCard(i)?.title() ?: "${short(ok.witnessId)}…"
+                    Inbox.Notice("Witness named", "$who is now the named witness of encounter #$i, and will be included in proofs you build for it.")
+                },
+                { Inbox.Notice("Reply not accepted", "It does not match any of your encounters, or it was not made by the person you met.") },
+            )
+            else -> Inbox.Notice("Not a witness file", "Open a Sakshi witness request (.sakshi-wreq) or reply (.sakshi-wrep).")
+        }
+    }
+    OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Icon(painterResource(R.drawable.ic_file_open), null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Open request or reply")
+    }
+    when (val it = item) {
+        is Inbox.Request -> {
+            val who = app.repo.peerCard(it.index)?.title() ?: "The person you met"
+            AlertDialog(
+                onDismissRequest = { item = null },
+                title = { Text("Witness request") },
+                text = {
+                    Text(
+                        "$who asks you to confirm you were with them on ${epochFriendly(it.epoch)} (encounter #${it.index}). " +
+                            "If you agree, Sakshi gives them your opening for that minute: it links your identity key to that meeting, " +
+                            "and they can show it in their proofs. Agree only if you were there.",
+                    )
+                },
+                confirmButton = {
+                    Button({
+                        val req = it
+                        item = null
+                        runCatching { d.witnessResponse(req.bytes) }
+                            .onSuccess { resp ->
+                                shareBytes(ctx, resp, "witness-reply-${req.index}.sakshi-wrep", "Sakshi witness reply. $OPEN_IN_SAKSHI")
+                            }
+                            .onFailure { e -> item = Inbox.Notice("Could not answer", e.message ?: "unknown error") }
+                    }) { Text("Agree and send") }
+                },
+                dismissButton = { TextButton({ item = null }) { Text("Decline") } },
+            )
+        }
+        is Inbox.Notice -> AlertDialog(
+            onDismissRequest = { item = null },
+            title = { Text(it.title) },
+            text = { Text(it.body) },
+            confirmButton = { TextButton({ item = null }) { Text("OK") } },
+        )
+        null -> {}
     }
 }
 

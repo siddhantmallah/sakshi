@@ -19,6 +19,10 @@ object Binding {
     const val MTU: Byte = 0x04
     const val ABORT: Byte = 0x10
     const val OPENING: Byte = 0x20
+    /** The sender's contact card, sealed under the handshake's card key (SPEC 5.7). */
+    const val CARD: Byte = 0x21
+    /** The sender has nothing more to send after the handshake. */
+    const val EXTRAS_DONE: Byte = 0x22
     const val MAX_MESSAGE = 4096
 
     fun isCtrl(m: ByteArray, kind: Byte) = m.size >= 2 && m[0] == CTRL && m[1] == kind

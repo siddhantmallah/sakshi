@@ -34,7 +34,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.sakshi.app.anchors.Publisher
+import org.sakshi.app.data.Card
 import org.sakshi.app.data.EncounterMeta
 import org.sakshi.app.data.Repo
 import org.sakshi.app.eval.EvalLog
@@ -220,6 +222,52 @@ class MeetController(
 
     private var pendingOpening: ByteArray? = null
 
+    /**
+     * After the record is committed, over the same connection: send my
+     * opening if I agreed to be named, my sealed contact card if I chose to
+     * share it, then EXTRAS_DONE; read the peer's until its EXTRAS_DONE or a
+     * short timeout (older peers send no EXTRAS_DONE). Nothing here can undo
+     * the record, so every failure is only logged.
+     */
+    private suspend fun exchangeExtras(
+        dev: SakshiDevice,
+        index: Long,
+        early: ByteArray?,
+        send: suspend (ByteArray) -> Unit,
+        recv: suspend () -> ByteArray,
+    ) {
+        val idx = index.toULong()
+        runCatching {
+            if (repo.shareOpening) send(Binding.ctrl(Binding.OPENING, dev.openingForRecord(idx)))
+            val mine = repo.myCard
+            if (repo.shareCard && mine != null) send(Binding.ctrl(Binding.CARD, dev.sealMyCard(mine.name, mine.org, mine.contact)))
+            send(Binding.ctrl(Binding.EXTRAS_DONE))
+        }.onFailure { note("could not send extras: ${it.message}") }
+        var opening = early
+        var sealedCard: ByteArray? = null
+        withTimeoutOrNull(2_500) {
+            while (true) {
+                val m = recv()
+                when {
+                    Binding.isCtrl(m, Binding.OPENING) -> opening = m.copyOfRange(2, m.size)
+                    Binding.isCtrl(m, Binding.CARD) -> sealedCard = m.copyOfRange(2, m.size)
+                    Binding.isCtrl(m, Binding.EXTRAS_DONE) -> break
+                }
+            }
+        }
+        opening?.let { op ->
+            runCatching { dev.checkWitnessOpening(idx, op) }
+                .onSuccess { repo.saveWitnessOpening(index, op); note("peer chose to be named as witness") }
+                .onFailure { note("peer's opening rejected: ${it.message}") }
+        }
+        sealedCard?.let { sc ->
+            runCatching { dev.openPeerCard(sc) }
+                .onSuccess { c -> repo.savePeerCard(index, Card(c.name, c.org, c.contact)); note("received a contact card") }
+                .onFailure { note("peer's card rejected: ${it.message}") }
+        }
+        dev.forgetLastSession()
+    }
+
     private suspend fun respond(d: BluetoothDevice) {
         val dev = device()
         busy.value = true
@@ -255,18 +303,7 @@ class MeetController(
             repo.save()
             val hint = rtts.minOrNull()
             repo.addMeta(EncounterMeta(index, System.currentTimeMillis(), "hint", "BLE GATT round trip", hint, null))
-            if (repo.shareOpening) indicate(d, Binding.ctrl(Binding.OPENING, dev.openingForRecord(index.toULong())))
-            // Give the peer a moment to send its opening, if its owner chose to.
-            if (pendingOpening == null) bestEffort {
-                withTimeout(1_500) {
-                    val m = inbox.receive()
-                    if (Binding.isCtrl(m, Binding.OPENING)) pendingOpening = m.copyOfRange(2, m.size)
-                }
-            }
-            pendingOpening?.let { op ->
-                runCatching { dev.checkWitnessOpening(index.toULong(), op) }
-                    .onSuccess { repo.saveWitnessOpening(index, op); note("peer chose to be named as witness") }
-            }
+            exchangeExtras(dev, index, pendingOpening, { indicate(d, it) }, { inbox.receive() })
             logRun("B", true, "done", "", hsMs, (SystemClock.elapsedRealtimeNanos() - tStart) / 1e6, rtts)
             lastResult.value = "Encounter #$index recorded. BLE round trip ${hint?.let { "%.1f ms".format(it / 1000.0) } ?: "n/a"} (hint, not a distance bound)."
             note("handshake done as responder, record #$index")
@@ -515,18 +552,7 @@ class MeetController(
             val hsMs = (SystemClock.elapsedRealtimeNanos() - tHello) / 1e6
             repo.save()
             repo.addMeta(EncounterMeta(index, System.currentTimeMillis(), "hint", "BLE GATT round trip", rtts.minOrNull(), null))
-            if (repo.shareOpening) bestEffort { send(Binding.ctrl(Binding.OPENING, dev.openingForRecord(index.toULong()))) }
-            bestEffort {
-                withTimeout(1_500) {
-                    val m = inbox.receive()
-                    if (Binding.isCtrl(m, Binding.OPENING)) {
-                        val op = m.copyOfRange(2, m.size)
-                        dev.checkWitnessOpening(index.toULong(), op)
-                        repo.saveWitnessOpening(index, op)
-                        note("peer chose to be named as witness")
-                    }
-                }
-            }
+            exchangeExtras(dev, index, null, { send(it) }, { inbox.receive() })
             stats = st
             peerMtu = mtu
             logRun("A", true, "done", "", hsMs, (SystemClock.elapsedRealtimeNanos() - tStart) / 1e6, rtts)

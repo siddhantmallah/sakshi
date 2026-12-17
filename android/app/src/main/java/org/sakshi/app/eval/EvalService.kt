@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.sakshi.app.SakshiApp
@@ -95,8 +96,11 @@ class EvalService : Service() {
             .build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
 
-        job?.cancel()
+        // Let a replaced plan finish its cleanup (stop scan, advertising) before
+        // the new one starts, or that cleanup would undo the new plan's start.
+        val previous = job
         job = scope.launch {
+            previous?.cancelAndJoin()
             steps.forEachIndexed { i, st -> runStep(st, labels[i]) }
             stopSelf()
         }

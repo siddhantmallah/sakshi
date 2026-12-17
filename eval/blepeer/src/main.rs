@@ -8,7 +8,10 @@
 //!   blepeer run   --n N --label TEXT --out runs.csv --rtt-out rtt.csv
 //!                 [--state pc-state.bin] [--hybrid] [--k 5] [--timeout-s 20]
 //!                 [--attack none|replay|wrong-epoch|tamper-head|relay-delay]
-//!                 [--delay-ms D]
+//!                 [--delay-ms D] [--card "NAME|ORG|CONTACT"]
+//!
+//! With --card, after each successful handshake the laptop also sends its
+//! sealed contact card and EXTRAS_DONE (SPEC 5.7) and reports the phone's.
 //!
 //! Every row records what happened; nothing is filtered out.
 
@@ -20,6 +23,8 @@ use futures::stream::StreamExt;
 use rand::rngs::OsRng;
 use rand::RngCore;
 use sakshi::codec::{decode_state, encode_device};
+use sakshi::contact::{open_card, seal_card, ContactCard};
+use sakshi::encounter::Role;
 use sakshi::encounter::Device;
 use sakshi::identity::EPOCH_SECS;
 use sakshi::session::{Initiator, Ranger, Step, UNRANGED, WIRE_VERSION};
@@ -38,6 +43,9 @@ const PONG: u8 = 0x02;
 const PINGS_DONE: u8 = 0x03;
 const MTU: u8 = 0x04;
 const ABORT: u8 = 0x10;
+const OPENING: u8 = 0x20;
+const CARD: u8 = 0x21;
+const EXTRAS_DONE: u8 = 0x22;
 /// 512-byte GATT values (the largest attribute value) minus the header.
 /// If the link MTU is smaller, Windows performs a long (prepared) write.
 const WRITE_PAYLOAD: usize = 511;
@@ -227,6 +235,8 @@ enum Attack {
 }
 
 struct Outcome {
+    /// The phone's contact card, if --card was given and the phone sent one.
+    peer_card: Option<String>,
     ok: bool,
     stage: &'static str,
     reason: String,
@@ -244,7 +254,9 @@ async fn handshake(
     timeout: Duration,
     attack: Attack,
     replay: &[Vec<u8>],
+    card: Option<&ContactCard>,
 ) -> Outcome {
+    let mut peer_card = None;
     let mut stage = "hello";
     let mut captured = vec![];
     let mut rtts = vec![];
@@ -290,16 +302,37 @@ async fn handshake(
         link.send(&m3).await?;
         let m4 = link.recv(timeout).await?;
         stage = "commit";
-        match ini.handle(dev, &m4, &mut Unranged).map_err(|e| format!("{e:?}"))? {
-            Step::Done { .. } => Ok(()),
-            _ => Err("unexpected step".into()),
+        let digest = match ini.handle(dev, &m4, &mut Unranged).map_err(|e| format!("{e:?}"))? {
+            Step::Done { record, .. } => record.digest(),
+            _ => return Err("unexpected step".into()),
+        };
+        if let (Some(c), Some(key)) = (card, ini.card_key()) {
+            stage = "extras";
+            let sealed = seal_card(&key, Role::A, &digest, c).map_err(|e| format!("{e:?}"))?;
+            link.send(&[&[CTRL, CARD][..], &sealed].concat()).await?;
+            link.send(&[CTRL, EXTRAS_DONE]).await?;
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while let Ok(m) = link.recv(deadline.saturating_duration_since(Instant::now())).await {
+                match m.get(..2) {
+                    Some([CTRL, CARD]) => {
+                        peer_card = Some(match open_card(&key, Role::B, &digest, &m[2..]) {
+                            Ok(pc) => format!("{} | {} | {}", pc.name, pc.org, pc.contact),
+                            Err(e) => format!("rejected: {e:?}"),
+                        })
+                    }
+                    Some([CTRL, OPENING]) => {}
+                    Some([CTRL, EXTRAS_DONE]) => break,
+                    _ => {}
+                }
+            }
         }
+        Ok(())
     }
     .await;
     let handshake_ms = t.elapsed().as_secs_f64() * 1000.0;
     match r {
-        Ok(()) => Outcome { ok: true, stage: "done", reason: String::new(), handshake_ms, rtts, captured },
-        Err(reason) => Outcome { ok: false, stage, reason, handshake_ms, rtts, captured },
+        Ok(()) => Outcome { peer_card, ok: true, stage: "done", reason: String::new(), handshake_ms, rtts, captured },
+        Err(reason) => Outcome { peer_card, ok: false, stage, reason, handshake_ms, rtts, captured },
     }
 }
 
@@ -363,6 +396,14 @@ async fn cmd_run(args: &[String]) -> Res<()> {
     let rtt_out = arg(args, "--rtt-out").ok_or("--rtt-out required")?;
     let timeout = Duration::from_secs(arg(args, "--timeout-s").unwrap_or("20").parse().map_err(|e| format!("{e}"))?);
     let hybrid = args.iter().any(|a| a == "--hybrid");
+    let card = match arg(args, "--card") {
+        None => None,
+        Some(c) => {
+            let f: Vec<&str> = c.splitn(3, '|').collect();
+            let g = |i: usize| f.get(i).copied().unwrap_or("");
+            Some(ContactCard::new(g(0), g(1), g(2)).map_err(|e| format!("--card: {e:?}"))?)
+        }
+    };
     let delay = Duration::from_millis(arg(args, "--delay-ms").unwrap_or("0").parse().map_err(|e| format!("{e}"))?);
     let attack = match arg(args, "--attack").unwrap_or("none") {
         "none" => Attack::None,
@@ -392,17 +433,17 @@ async fn cmd_run(args: &[String]) -> Res<()> {
         let t0 = Instant::now();
         let ts = now_ms();
         let (scan_ms, connect_ms, o, cnt, addr, rssi) = match find_phone(&c, 8).await {
-            Err(e) => (t0.elapsed().as_secs_f64() * 1e3, 0.0, Outcome { ok: false, stage: "scan", reason: e, handshake_ms: 0.0, rtts: vec![], captured: vec![] }, Counters::default(), String::new(), 0),
+            Err(e) => (t0.elapsed().as_secs_f64() * 1e3, 0.0, Outcome { peer_card: None, ok: false, stage: "scan", reason: e, handshake_ms: 0.0, rtts: vec![], captured: vec![] }, Counters::default(), String::new(), 0),
             Ok((p, addr, rssi)) => {
                 let scan_ms = t0.elapsed().as_secs_f64() * 1e3;
                 let tc = Instant::now();
                 match open_link(p.clone(), link_delay, mtu).await {
-                    Err(e) => (scan_ms, tc.elapsed().as_secs_f64() * 1e3, Outcome { ok: false, stage: "connect", reason: e, handshake_ms: 0.0, rtts: vec![], captured: vec![] }, Counters::default(), addr, rssi),
+                    Err(e) => (scan_ms, tc.elapsed().as_secs_f64() * 1e3, Outcome { peer_card: None, ok: false, stage: "connect", reason: e, handshake_ms: 0.0, rtts: vec![], captured: vec![] }, Counters::default(), addr, rssi),
                     Ok(mut link) => {
                         let connect_ms = tc.elapsed().as_secs_f64() * 1e3;
                         // For the replay attack, first capture an honest run.
                         if attack == Attack::Replay && replay.is_empty() {
-                            let o = handshake(&mut link, &mut dev, k, timeout, Attack::None, &[]).await;
+                            let o = handshake(&mut link, &mut dev, k, timeout, Attack::None, &[], None).await;
                             replay = o.captured.clone();
                             let _ = p.disconnect().await;
                             tokio::time::sleep(Duration::from_secs(2)).await;
@@ -411,7 +452,7 @@ async fn cmd_run(args: &[String]) -> Res<()> {
                                 Err(e) => return Err(format!("reconnect for replay: {e}")),
                             };
                         }
-                        let o = handshake(&mut link, &mut dev, k, timeout, attack, &replay).await;
+                        let o = handshake(&mut link, &mut dev, k, timeout, attack, &replay, card.as_ref()).await;
                         let cnt = link.c.clone();
                         let _ = p.disconnect().await;
                         (scan_ms, connect_ms, o, cnt, addr, rssi)
@@ -444,6 +485,9 @@ async fn cmd_run(args: &[String]) -> Res<()> {
             append(rtt_out, "ts_utc_ms,label,run,i,rtt_us,delay_ms", &format!("{ts},{label},{run},{i},{us},{}", link_delay.as_millis()))?;
         }
         println!("{label} run {run}: ok={} stage={} {:.0} ms {}", o.ok, o.stage, o.handshake_ms, o.reason);
+        if let Some(pc) = &o.peer_card {
+            println!("{label} run {run}: phone's card: {pc}");
+        }
         std::fs::write(state_path, encode_device(&dev, &[]))
             .map_err(|e| e.to_string())?;
         tokio::time::sleep(Duration::from_millis(1500)).await;
