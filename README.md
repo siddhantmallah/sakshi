@@ -14,9 +14,9 @@ This repository holds:
   (`eval/results/`, summarised in `eval/results/SUMMARY.md`);
 - `tamarin/`, a symbolic model of the handshake (not yet run).
 
-| Meet | Encounters | Proof | Verify |
+| Meet | Encounters | Witness and proof | Verify |
 | --- | --- | --- | --- |
-| ![Meet](docs/screenshots/meet.png) | ![Encounters](docs/screenshots/encounters.png) | ![Proof](docs/screenshots/proof.png) | ![Verify](docs/screenshots/verify.png) |
+| ![Meet](docs/screenshots/meet.png) | ![Encounters](docs/screenshots/encounters.png) | ![Witness and proof](docs/screenshots/witness.png) | ![Verify](docs/screenshots/verify.png) |
 
 ## Run it
 
