@@ -227,17 +227,98 @@ WrongEpoch aborts started at these seconds into the minute: 49.8, 51.5, 52.9, 53
 
 > device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU  
 
-- rows: 239, successful: 159
-- phone-measured handshake (Hello received to Sign_B confirmed): median 1799 ms, p95 5254 ms, n=159
+- rows: 473, successful: 379
+- phone-measured handshake (Hello received to Sign_B confirmed): median 1793 ms, p95 8027 ms, n=379
 - negotiated ATT MTU values seen: 110, 23, 515, 517
 
 ### Battery: `phone\battery_phone.csv`
 
 > device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU  
 
-| Run | Mode | minutes | unplugged throughout | charge used mAh | mAh per hour | level % start→end |
-| --- | --- | --- | --- | --- | --- | --- |
-| ble | responder | 60 | False | -490.0 | -490.0 | 90→100 |
+| Run | Mode | samples | unplugged | screen on | longest clean stretch, min | charge used in it, mAh | mAh per hour | mean temp °C |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ble | responder | 255 | 181 | 119 | 47.0 | 100 | 128 | 33.3 |
+| ble-distance | responder | 130 | 55 | 130 | none | – | – | – |
+| battery-scan-20261212T1835Z | scan | 60 | 27 | 59 | none | – | – | – |
+| battery-scan-20261213T1615Z | scan | 48 | 46 | 22 | 15.9 | 35 | 132 | 31.4 |
+| battery-plan-20261213T1739Z-1-idle | idle | 53 | 38 | 34 | 3.6 | 0 | 0 | 31.9 |
+| battery-plan-20261213T1739Z-2-scan | scan | 61 | 36 | 58 | 1.0 | 5 | 300 | 32.1 |
+| battery-plan-20261213T1739Z-3-idle | idle | 20 | 7 | 15 | none | – | – | – |
+| battery-plan-20261213T1739Z-4-scan | scan | 5 | 5 | 0 | none | – | – | – |
+| battery-plan-20261213T1739Z-5-idle | idle | 5 | 5 | 0 | none | – | – | – |
+| battery-plan-20261213T1739Z-6-scan | scan | 5 | 5 | 0 | none | – | – | – |
+
+The charge counter moves in 5,000 µAh steps on the SM-S948B, so a stretch needs to be long for the per-hour figure to mean anything.
+
+### Battery: `phone\battery_phone_v2.csv`
+
+> device=samsung SM-S948B (m3q) android=17 sdk=37 build=CP4A.261205.008.S948BXXU6ZZKU  
+
+| Run | Mode | samples | unplugged | screen on | longest clean stretch, min | charge used in it, mAh | mAh per hour | mean temp °C |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| battery-day-20261214T0321Z-1-idle | idle | 31 | 0 | 31 | none | – | – | – |
+| battery-day-20261214T0321Z-2-scan | scan | 31 | 30 | 10 | 11.0 | 50 | 273 | 35.1 |
+| battery-day-20261214T0321Z-3-idle | idle | 31 | 31 | 8 | 13.0 | 50 | 231 | 33.5 |
+| battery-day-20261214T0321Z-4-scan | scan | 31 | 31 | 24 | 1.0 | 15 | 900 | 34.6 |
+| battery-day-20261214T0321Z-5-idle | idle | 31 | 31 | 26 | 2.0 | 10 | 300 | 35.4 |
+| battery-day-20261214T0321Z-6-scan | scan | 31 | 17 | 26 | 2.0 | 10 | 300 | 35.5 |
+| battery-day-20261214T0321Z-7-idle | idle | 23 | 11 | 6 | 2.2 | 0 | 0 | 31.1 |
+| battery-day-20261214T0321Z-8-scan | scan | 30 | 30 | 16 | 4.1 | 20 | 296 | 32.7 |
+| battery-day-20261214T0321Z-9-idle | idle | 29 | 29 | 18 | 5.1 | 25 | 294 | 33.5 |
+| battery-day-20261214T0321Z-10-scan | scan | 30 | 25 | 25 | none | – | – | – |
+| battery-day-20261214T0321Z-11-idle | idle | 27 | 8 | 11 | 8.8 | 5 | 34 | 33.8 |
+| battery-day-20261214T0321Z-12-scan | scan | 27 | 20 | 19 | 2.0 | 10 | 300 | 34.3 |
+| battery-day-20261214T0321Z-13-idle | idle | 31 | 27 | 26 | 3.0 | 20 | 405 | 38.1 |
+| battery-day-20261214T0321Z-14-scan | scan | 31 | 2 | 31 | none | – | – | – |
+| battery-day-20261214T0321Z-15-idle | idle | 29 | 10 | 27 | none | – | – | – |
+| battery-day-20261214T0321Z-16-scan | scan | 26 | 26 | 17 | 4.2 | 25 | 356 | 32.9 |
+| battery-day-20261214T0321Z-17-idle | idle | 30 | 30 | 25 | 1.3 | 25 | 1163 | 39.1 |
+| battery-day-20261214T0321Z-18-scan | scan | 30 | 14 | 16 | 1.0 | 15 | 900 | 37.9 |
+| battery-day-20261214T0321Z-19-idle | idle | 31 | 0 | 30 | none | – | – | – |
+| battery-day-20261214T0321Z-20-scan | scan | 31 | 3 | 28 | 2.0 | 0 | 0 | 34.4 |
+| battery-day-20261214T0321Z-21-idle | idle | 29 | 12 | 16 | 5.0 | 0 | 0 | 34.7 |
+| battery-day-20261214T0321Z-22-scan | scan | 31 | 31 | 4 | 22.0 | 90 | 245 | 33.7 |
+| battery-day-20261214T0321Z-23-idle | idle | 27 | 22 | 10 | 10.1 | 20 | 119 | 34.5 |
+| battery-day-20261214T0321Z-24-scan | scan | 31 | 10 | 30 | none | – | – | – |
+| battery-day-20261214T0321Z-25-idle | idle | 28 | 22 | 23 | none | – | – | – |
+| battery-day-20261214T0321Z-26-scan | scan | 23 | 22 | 17 | 17.2 | 20 | 70 | 32.0 |
+| battery-day-20261214T0321Z-27-idle | idle | 29 | 21 | 14 | 10.0 | 45 | 270 | 34.5 |
+| battery-day-20261214T0321Z-28-scan | scan | 31 | 16 | 23 | 4.0 | 20 | 300 | 32.0 |
+| battery-day-20261214T0321Z-29-idle | idle | 31 | 0 | 31 | none | – | – | – |
+| battery-day-20261214T0321Z-30-scan | scan | 31 | 0 | 31 | none | – | – | – |
+| battery-24h-20261216T0157Z-1-idle | idle | 61 | 9 | 59 | none | – | – | – |
+| battery-24h-20261216T0157Z-2-scan | scan | 61 | 33 | 34 | 24.1 | 80 | 200 | 33.7 |
+| battery-24h-20261216T0157Z-3-idle | idle | 51 | 51 | 42 | 1.0 | 5 | 295 | 35.1 |
+| battery-24h-20261216T0157Z-4-scan | scan | 45 | 45 | 26 | 12.4 | 50 | 242 | 34.3 |
+| battery-24h-20261216T0157Z-5-idle | idle | 57 | 14 | 37 | none | – | – | – |
+| battery-24h-20261216T0157Z-6-scan | scan | 57 | 40 | 36 | 2.6 | 0 | 0 | 36.6 |
+| battery-24h-20261216T0157Z-7-idle | idle | 61 | 26 | 51 | none | – | – | – |
+| battery-24h-20261216T0157Z-8-scan | scan | 61 | 4 | 56 | none | – | – | – |
+| battery-24h-20261216T0157Z-9-idle | idle | 58 | 19 | 49 | 3.1 | 5 | 97 | 34.4 |
+| battery-24h-20261216T0157Z-10-scan | scan | 58 | 34 | 51 | none | – | – | – |
+| battery-24h-20261216T0157Z-11-idle | idle | 61 | 1 | 47 | none | – | – | – |
+| battery-24h-20261216T0157Z-12-scan | scan | 50 | 49 | 27 | 20.7 | 30 | 87 | 33.6 |
+| battery-24h-20261216T0157Z-13-idle | idle | 42 | 42 | 4 | 13.5 | 55 | 244 | 35.9 |
+| battery-24h-20261216T0157Z-14-scan | scan | 59 | 12 | 44 | 3.0 | 5 | 100 | 34.0 |
+| battery-24h-20261216T0157Z-15-idle | idle | 55 | 24 | 47 | 2.3 | 0 | 0 | 32.7 |
+| battery-24h-20261216T0157Z-16-scan | scan | 61 | 23 | 47 | 7.0 | 35 | 300 | 29.3 |
+| battery-24h-20261216T0157Z-17-idle | idle | 44 | 31 | 32 | 6.7 | 0 | 0 | 31.7 |
+| battery-24h-20261216T0157Z-18-scan | scan | 48 | 48 | 36 | 4.0 | 0 | 0 | 31.3 |
+| battery-24h-20261216T0157Z-19-idle | idle | 9 | 9 | 0 | 65.0 | 30 | 28 | 26.8 |
+| battery-24h-20261216T0157Z-20-scan | scan | 4 | 4 | 0 | 76.7 | 25 | 20 | 25.4 |
+| battery-24h-20261216T0157Z-21-idle | idle | 4 | 4 | 0 | 60.0 | 20 | 20 | 25.7 |
+| battery-24h-20261216T0157Z-22-scan | scan | 5 | 5 | 0 | 60.0 | 25 | 25 | 26.8 |
+| battery-24h-20261216T0157Z-23-idle | idle | 3 | 3 | 0 | 60.1 | 15 | 15 | 27.2 |
+| battery-24h-20261216T0157Z-24-scan | scan | 16 | 16 | 7 | 33.1 | 20 | 36 | 27.7 |
+
+The charge counter moves in 5,000 µAh steps on the SM-S948B, so a stretch needs to be long for the per-hour figure to mean anything.
+
+Pooled per plan over clean stretches of at least 30 min (total charge / total time):
+
+| Plan | Mode | stretches | hours | mAh | mAh per hour |
+| --- | --- | --- | --- | --- | --- |
+| battery-24h-20261216T0157Z | idle | 3 | 3.09 | 65 | 21.1 |
+| battery-24h-20261216T0157Z | scan | 3 | 2.83 | 70 | 24.7 |
 
 ### Advertising address and token rotation: `adverts.csv`
 

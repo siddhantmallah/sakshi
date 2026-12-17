@@ -31,7 +31,7 @@ statement below as a hypothesis to confirm.
 
 3. Run the model (the Windows folder is visible under /mnt/c):
 
-       cd /mnt/c/Users/Siddhant/Documents/Sakshi/Research/sakshi-v1/sakshi/tamarin
+       cd /mnt/c/<path to your checkout>/tamarin
        tamarin-prover --prove sakshi_handshake.spthy 2>&1 | tee prove-$(date +%F).log
 
    The summary at the end of the log lists each lemma as `verified`,
